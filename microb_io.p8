@@ -1,0 +1,1428 @@
+pico-8 cartridge // http://www.pico-8.com
+version 43
+__lua__
+--microb-io
+--by neo_kg.
+
+function _init()
+	game_init()
+end
+
+function _update() end
+
+function _draw() end
+-->8
+--menu state
+
+
+-->8
+--debug state
+
+function debug_update()
+end
+
+function debug_draw()
+ cls()
+end
+
+-->8
+--death state
+
+function death_init()
+ time_death=0
+ _update=death_update()
+ _draw=death_draw()
+end
+
+function death_update()
+ --if (time()>=1) then time_death+=1 end
+end
+
+function death_draw()
+ fillp(▒)
+ rectfill(0,0,127,127,5)
+ if (time()>=3) then
+  print_outl("game over",8,5,true,46,61)
+ end 
+end
+
+
+-->8
+--game state
+
+max_orgs=15 --max qty of organisms
+org_spawn_t=0.5 --timer to spawn new organisms
+max_matter=50 --max qty of org. matter
+mat_spawn_t=0.5 --timer to spawn new org. matter
+max_aiorg_s=2 --max speed of ai organisms
+
+--dimensions of the game map
+up_crnr=128
+lo_crnr=255
+--up_crnr=0
+--lo_crnr=384
+
+dmg_f_cdwn=5
+dmg_cdwn=45
+
+--org_acc=0.4
+--aorg_acc=0.4
+org_fric=0.85
+
+--player data at game start
+plyr={
+ score=0,
+ c_matter=0,
+ t_matter=0,
+ c_enzys=0,
+ t_enzys=0,
+ level=1,
+	genes={},
+	evos={},
+}
+
+--camera position
+cam_x=-600
+cam_y=-600
+l_camx=0
+l_camy=0
+n_camx=0
+n_camy=0
+cam_out=false
+
+--matter goals
+matter_goal=50
+lvlup_goal=300
+prev_lgoal,lmeter_btm,lmeter_cur=0,0,0
+prev_mgoal,mmeter_btm,mmeter_cur=0,0,0
+heal_p_goal=0.25 --in percentage
+
+level_orgs={}
+level_matter={}
+
+level_fx={}
+bg_objects={}
+hud_top=0
+hud_btm=0
+
+function game_init()
+	poke(0x5f2e,1) --needed to be able to use custom palettes
+	custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
+	reset_pal()
+	_update=game_update
+	_draw=game_draw
+
+	trail_width = 8
+	trail_amount = 1
+	
+ --further background objects
+ for i=1,60 do
+  local nobj={
+   x=rndb(up_crnr-lo_crnr,lo_crnr+lo_crnr),
+   y=rndb(up_crnr-lo_crnr,lo_crnr+lo_crnr),
+   c=5,
+   sz=rndb_f(2,30)
+  }
+  add(bg_objects,nobj)
+ end
+ --closer background objects
+ for i=61,120 do
+  local nobj={
+   x=rndb(up_crnr-lo_crnr,lo_crnr+lo_crnr),
+   y=rndb(up_crnr-lo_crnr,lo_crnr+lo_crnr),
+   c=1,
+   sz=rndb_f(2,20)
+  }
+  add(bg_objects,nobj)
+ end
+
+	create_playerorg()
+	sfx(17) --placeholder level music
+end
+
+function game_update()
+	
+	--keeps constant the ammount of
+	--ai organisms on the map
+	if (time()%org_spawn_t==0 and
+	#level_orgs<max_orgs) then
+		create_aiorg()
+	end
+	
+	--keeps constant the ammount of
+	--org. matter on the map
+	if (time()%mat_spawn_t==0 and
+	#level_matter<max_matter) then
+		create_matter()
+	end
+	
+	upd_orgs()
+	upd_fx(level_fx)
+end
+
+function game_draw()
+	cls()
+ camera()
+ game_background()
+
+ update_camera()
+
+ fillp(▒)
+ rect(up_crnr,up_crnr,lo_crnr,lo_crnr,7)
+ rect(up_crnr-lo_crnr,up_crnr-lo_crnr,lo_crnr+lo_crnr,lo_crnr+lo_crnr,10)
+ fillp()
+
+ draw_matter()
+ draw_fx(level_fx)
+ draw_orgs()
+
+ camera()
+
+ draw_hud()
+
+ pset(63,63,7)
+
+end
+-->8
+--game over state
+
+-->8
+--evolve state
+
+-->8
+--buy gene state
+
+-->8
+--evo catalogue state
+
+-->8
+--organism functions
+
+--base org data and creation
+function make_org(x,y,l,player)
+	local norg = {
+		x=x,y=y,dx=0,dy=0,nx=0,ny=0, --position
+		sz_lvl=1, --dimensions
+		level=l or 1, --organism level
+		life=10*l,
+		matter=0,
+		player=player,
+		dead=false, --ai parameters
+		dmg_cdwn=dmg_cdwn,
+  dmg_f_cdwn=dmg_f_cdwn,
+		bnc_cdwn=15,
+		stats={
+			max_health=l*10,
+			max_speed=2,
+			acc=0.4,
+			atk=5,
+			def=3,
+			reg=0
+		},
+  gfx={ --stores data for visuals and effects
+			col=1, --[1]:red, [2]:blue, [3]:yellow, [4]:green
+			c_table={14,8,2,5}, --default color table is red,
+			corex=38, --coords to draw org center
+			corey=0,
+			sz_nms={} --contains coords of sprites from size level
+  },
+  ai={ --stores data needed for org ai and behavior
+			ai_type=0,
+			chaser=false,
+			runner=false,
+			attacking=false, --org automatically gets into attack mode if within a certain distance of target
+			chase_target=0, --id of the followed org
+			aware_r=35 --radius of awareness
+  },
+  id=random_id(6),
+	}
+ set_org_anim_sprites(norg)
+
+ norg.ddist=0
+ norg.drsum=0
+	
+	return norg
+end
+
+--ai org creation
+function create_aiorg()
+	local hchance = flr(rnd()*10)
+	local vchance = flr(rnd()*10)
+	local spawnx=0
+	local spawny=0
+	
+	--random start location on the
+	--edges of the map
+	--change later to use the entire map
+ --
+ --implement later to spawn anywhere within the map except inside the player's view
+	if (hchance>5) then
+		spawnx=lo_crnr
+		spawny=rndb_f(up_crnr,lo_crnr)
+	elseif (hchance<5) then
+		spawnx=up_crnr
+		spawny=rndb_f(up_crnr,lo_crnr)
+	else
+		spawnx=rndb_f(up_crnr,lo_crnr)
+		if (vchance>5) then
+			spawny=lo_crnr
+		elseif (vchance<=5) then
+			spawny=up_crnr
+		end
+	end
+   	spawnx=rndb_f(up_crnr+1,lo_crnr-7)
+   	spawny=rndb_f(up_crnr+1,lo_crnr-7)
+	
+	local norg = make_org(spawnx,spawny,1,false)
+	
+ -- 0: no ai
+ -- 1: passive ai
+ -- 2: neutral ai
+ -- 3: agressive ai
+ --
+ -- can change this later to read values from a table/string
+ norg.ai.ai_type=0
+ --maybe turn these into functions later to save tokens
+ if (rchance(0.3)) then
+  --passive ai
+  norg.ai.ai_type=1
+  norg.ai.chaser=false
+  norg.ai.runner=rchance(0.7)
+  norg.stats.max_speed=rndb(0.3,max_aiorg_s)
+  norg.gfx.col=3
+  norg.level=rndb_f(1,4)
+  norg.sz_lvl=norg.level
+ elseif (rchance(0.2)) then
+  --agressive ai
+  norg.ai.ai_type=3
+  norg.ai.chaser=true
+  norg.ai.runner=rchance(0.3)
+  norg.stats.max_speed=rndb(0.05,1.7)
+  norg.gfx.col=2
+  norg.level=rndb_f(1,6)
+  norg.sz_lvl=norg.level
+ else
+  --neutral ai
+  norg.level=rndb_f(1,4)
+  set_ai_params(norg,2,false,rchance(0.5),rndb(0.3,max_aiorg_s),4,norg.level,norg.level)
+ end
+ norg.life=norg.level*10
+ set_org_anim_sprites(norg)
+ norg.gfx.c_table=get_clr_tbl(norg.gfx.col)
+	
+	add(level_orgs,norg)
+	upd_org_base_stats(norg)
+end
+
+function set_ai_params(org,ai_type,chaser,runner,max_speed,col,level,sz_lvl)
+ org.ai.ai_type=ai_type
+ org.ai.chaser=chaser
+ org.ai.runner=runner
+ org.stats.max_speed=max_speed
+ org.gfx.col=col
+ org.level=level
+ org.sz_lvl=sz_lvl
+end
+
+function create_playerorg()
+	porg = make_org(188,193,1,true)
+	porg.stats.max_speed=2
+ porg.gfx.col=1
+ porg.gfx.c_table=get_clr_tbl(1)
+	add(level_orgs,porg)
+end
+
+function upd_orgs()
+	for uorg in all(level_orgs) do
+		if (not uorg.dead) then
+			uorg.bnc_cdwn+=1
+			
+			if (uorg.player) then
+    if (time()>2) then
+     move_playerorg()
+     player_action()
+    end
+				upd_anim(porg.anim)
+			else
+				move_aiorg(uorg)
+				upd_anim(uorg.anim)
+			end
+			
+			--collision with matter
+			for matter in all(level_matter) do
+				if (cir_cir_colis(uorg.x+((uorg.gfx.sz_nms[1])/2),uorg.y+((uorg.gfx.sz_nms[1])/2),flr((uorg.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size)) then
+					eat_matter(uorg,matter)
+				end
+			end
+			if (uorg.dmg_cdwn<45) then uorg.dmg_cdwn+=1 else uorg.dmg_cdwn=45 end
+		 if (uorg.dmg_f_cdwn<dmg_f_cdwn) then uorg.dmg_f_cdwn+=1 else uorg.dmg_f_cdwn=dmg_f_cdwn end
+  else	
+		end
+	end
+end
+
+--consumes player actions
+function player_action()
+ --only used now for testing and development, implement actual functions later
+
+ if (btnp(❎)) then
+  level_up()
+  --porg.level+=1
+  --set_org_anim_sprites(porg)
+ end
+ if (btnp(🅾️)) then
+  porg.gfx.col+=1
+  if (porg.gfx.col>4) porg.gfx.col=1
+  porg.gfx.c_table=get_clr_tbl(porg.gfx.col)
+ end
+end
+
+--consumes player movement
+function move_playerorg()
+ 
+ porg.dx*=org_fric
+ porg.dy*=org_fric
+
+ if (btn(⬅️)) porg.dx-=porg.stats.acc
+ if (btn(➡️)) porg.dx+=porg.stats.acc
+ if (btn(⬆️)) porg.dy-=porg.stats.acc
+ if (btn(⬇️)) porg.dy+=porg.stats.acc
+	
+ porg.dx=mid(-porg.stats.max_speed,porg.dx,porg.stats.max_speed)
+ porg.dy=mid(-porg.stats.max_speed,porg.dy,porg.stats.max_speed)
+	
+	set_nxny(porg)
+	
+	--collision with other organisms
+	for oorg in all(level_orgs) do
+		if (check_coli_orgs(porg,porg.nx,porg.ny,oorg)) then
+   debug_orgcolis(porg,oorg)
+			if (rchance(0.80)) then
+				if (rchance(0.5)) then porg.dx=0	else	porg.dy=0	end
+			end
+   hit_org(porg,oorg)
+		end
+	end
+	
+ normalize_move(porg)
+ porg.x+=porg.dx
+ porg.y+=porg.dy
+	
+	--fix_move_bounds(porg)
+
+ upd_bg_objects()
+	
+	--move trail
+	spawn_trail(porg)
+end
+
+--ai org movement
+function move_aiorg(org)
+ org.dx*=org_fric
+ org.dy*=org_fric
+
+ --get direction to move
+ --optmise later
+ if ((org.ai.chaser and org.level>=porg.level and rchance(0.75) and sees_porg(org)) or (org.ai.runner and porg.level>org.level and rchance(0.75) and sees_porg(org))) then
+ 	if (porg.x==org.x) org.dx+=0
+  if (porg.y==org.y) org.dy+=0
+  if ((not oorg_strngr(org)) and (not low_health(org))) then --move towards porg
+   if (porg.x>org.x) org.dx+=org.stats.acc
+  	if (porg.x<org.x) org.dx-=org.stats.acc
+  	if (porg.y>org.y) org.dy+=org.stats.acc
+  	if (porg.y<org.y) org.dy-=org.stats.acc
+  else --move away from porg
+   if (porg.x>org.x) org.dx-=org.stats.acc
+   if (porg.x<org.x) org.dx+=org.stats.acc
+   if (porg.y>org.y) org.dy-=org.stats.acc
+   if (porg.y<org.y) org.dy+=org.stats.acc
+  end
+ else --move randomly
+  org.dx+=rndb(-org.stats.acc,org.stats.acc)
+  org.dy+=rndb(-org.stats.acc,org.stats.acc)
+ end
+
+ --constrain movement speed
+ org.dx=mid(-org.stats.max_speed,org.dx,org.stats.max_speed)
+ org.dy=mid(-org.stats.max_speed,org.dy,org.stats.max_speed)
+	set_nxny(org)
+	
+ --org collisions
+	for oorg in all(level_orgs) do
+  if (check_coli_orgs(org,org.nx,org.ny,oorg)) then
+   if (oorg.player) then
+    debug_orgcolis(org,oorg)
+   else
+    --org.ddist=0
+    --org.drsum=0
+   end
+   if rchance(0.2) then
+    if rchance(0.5) then
+     org.dx=-org.dx
+     set_nxny(org)
+     --if (check_coli_orgs(org,org.nx,org.ny,oorg)) dn_flipreset(org)
+    else
+     org.dy=-org.dy
+     set_nxny(org)
+     --if (check_coli_orgs(org,org.nx,org.ny,oorg)) dn_flipreset(org)
+    end
+   else
+    org.dx,org.dy=0,0
+   end
+   --change later to check
+   --difference of level and
+   --size
+   if (oorg.player and org.ai.chaser) then hit_org(org,oorg) else bump(org) end
+  end
+ end
+	
+	normalize_move(org)
+ org.x+=org.dx
+ org.y+=org.dy
+	--fix_move_bounds(org)
+	
+	--move trail
+	spawn_trail(org)
+end
+
+function set_nxny(org)
+	org.nx=org.x+org.dx
+	org.ny=org.y+org.dy
+end
+
+function dn_flipreset(org)
+	org.dx=-org.dx
+	org.dy=-org.dy
+	set_nxny(org)
+end
+
+--change later to take size into account instead of level?
+function oorg_strngr(org)
+ return (org.ai.runner and porg.level>org.level)
+end
+
+function low_health(org)
+ return ((org.life/org.stats.max_health)<=0.2)
+end
+
+--checks if porg is within awareness radius
+function sees_porg(org)
+ local org_c=((org.gfx.sz_nms[1])/2)
+ local porg_c=((porg.gfx.sz_nms[1])/2)
+ local org_c_x,org_c_y=get_org_center(org)
+ return (cir_cir_colis(org_c_x,org_c_y,org.ai.aware_r,porg.x+porg_c,porg.y+porg_c,flr(porg_c)) and not porg.dead)
+end
+
+--check collision between first org and second org, in the direction first org wants do go (chage later!)
+function check_coli_orgs(org,nx,ny,oorg)
+ local org_c=((org.gfx.sz_nms[1])/2)
+ local oorg_c=((oorg.gfx.sz_nms[1])/2)
+ return ((cir_cir_colis(nx+org_c,ny+org_c,flr(org_c),oorg.x+oorg_c,oorg.y+oorg_c,flr(oorg_c))) and oorg!=org)
+end
+
+--globally checks all org-org collisions
+function check_all_org_colis()
+ local orgs_a=level_orgs
+ local orgs_b=level_orgs
+
+ --sucessfully checks every possible pairs between the elements of the original list
+ for i=1,#orgs_a do
+  ni=i+1
+  for ni=i+1,((#orgs_a-i)+ni) do
+   print("a:"..i..", b:"..ni)
+  end
+ end
+end
+
+--globally checks all org-matter collisions
+function check_all_mat_colis()
+ local orgs_l=level_orgs
+ local matt_l=level_matter
+
+ --delete matter from evalued list when collision detected
+end
+--broadcast collision events to orgs
+
+--consume matter upon collision
+function eat_matter(org,matter)
+	org.matter+=matter.qty
+	if (org.player) then
+		--sfx(9) --player eat sfx
+		sfx(8)
+  plyr.c_matter+=matter.qty
+  plyr.t_matter+=matter.qty
+  plyr.score+=matter.qty
+  upd_matter_goal()
+	else
+		sfx(10) --ai eat sfx
+	end
+	del(level_matter,matter)
+end
+
+--update matter goals when goal is reached
+function upd_matter_goal()
+ mmeter_cur=plyr.c_matter-prev_mgoal
+ lmeter_cur=plyr.score-prev_lgoal
+ if (mmeter_cur>=matter_goal) then
+  prev_mgoal+=matter_goal
+  mmeter_cur=plyr.c_matter-prev_mgoal
+  plyr.c_enzys+=1
+  plyr.t_enzys+=1
+  plyr.score+=flr(matter_goal/2)
+  regen_org(porg,heal_p_goal)
+ end
+ if (lmeter_cur>=lvlup_goal) level_up()
+end
+
+--maybe change later to allow ai orgs to level up too?
+--
+function level_up()
+ prev_lgoal+=lvlup_goal
+ lmeter_cur=plyr.score-prev_lgoal
+ plyr.level+=1
+ porg.level+=1
+ if (porg.level%9==0) then
+  porg.sz_lvl=9
+  porg.x-=1
+  porg.y-=1
+ elseif (porg.level%9==1) then
+  porg.x+=8
+  porg.y+=8
+  porg.sz_lvl=1
+ else
+  porg.sz_lvl=porg.level%9
+  porg.x-=1
+  porg.y-=1
+ end
+ set_org_anim_sprites(porg)
+ upd_org_base_stats(porg)
+end
+
+--org: org that is hitting
+--oorg: org that is being hit
+function hit_org(org,oorg)
+	if (oorg.dmg_cdwn>=45) then
+  if (org.stats.atk>=oorg.stats.def) then
+   oorg.life-=mid((flr(org.stats.atk-oorg.stats.def)),0,org.level*10)
+   oorg.dmg_cdwn=0
+   oorg.dmg_f_cdwn=0
+   sfx(11)
+   if (oorg.life<=0) org_death(oorg)
+  else
+   bump(org)
+  end
+  if (not oorg.player and (oorg.ai.ai_type==2 or oorg.ai.ai_type==3)) oorg.ai.chaser=true
+	else
+		bump(org)
+	end
+end
+
+--regenerate health
+function regen_org(org,percent)
+ local max_life=10*org.level
+ org.life=mid(org.life*(1+percent),0,max_life)
+end
+
+--death of org
+function org_death(org)
+	org.dead=true
+	
+	--spawns org. matter on the place of death
+	for i=1,org.level do
+		local nmatter=make_matter(
+			rndb_f(org.x,org.x+org.gfx.sz_nms[1]),rndb_f(org.y,org.y+org.gfx.sz_nms[1]),
+			rndb_f(0,2)
+		)
+		nmatter.qty=flr(org.matter/org.level)
+		add(level_matter,nmatter)
+	end
+	
+ if (org.player) death_init()
+
+	del(level_orgs,org)
+end
+
+--enhance later
+--call every time org stats need to be recalculated
+--leveling up, getting new genes or evos
+function upd_org_base_stats(org)
+	--set base stats first
+	local upd_life, upd_atk, upd_def
+
+	upd_max_health=flr(10+(org.level*0.75))
+	upd_atk=flr(org.level/3+0.5)
+	upd_def=flr(org.level/3+0.5)
+	upd_def*=0.85
+	
+	--then layer gene and evo modifications on top when apliccable
+
+	org.stats.max_health=upd_max_health
+	org.stats.atk=upd_atk
+	org.stats.def=upd_def
+	org.ai.aware_r=map_range(org.sz_lvl,1,9,35,74,true)
+end
+
+function draw_orgs()
+	for dorg in all(level_orgs) do
+		if (not dorg.dead) then 
+   			draw_org(dorg)
+   			debug_dorgcolis(dorg)
+  		end
+	end
+end
+
+--drawing orgs
+function draw_org(org)
+ if (not org.dead) then
+  --recolor sprites
+ 	pal(14,org.gfx.c_table[1])
+  pal(8,org.gfx.c_table[2])
+  pal(2,org.gfx.c_table[3])
+  pal(5,org.gfx.c_table[4])
+
+  --flash red when damaged
+  --set outline and damage color
+  if (org.dmg_f_cdwn<dmg_f_cdwn) then
+   if (org.player) then
+    outl_spr(org.anim.sx,org.anim.sy,org.anim.sw,org.anim.sh,8,org.x,org.y,org.anim.flpd)
+   end
+   --zero palette to damage color
+   for c=1,15 do pal(c,8) end
+  else
+   if (org.player) then
+    outl_spr(porg.anim.sx,porg.anim.sy,porg.anim.sw,porg.anim.sh,7,porg.x,porg.y,porg.anim.flpd)
+   end
+  end
+
+  --flipabble body sprite
+  sspr(org.anim.sx,org.anim.sy,org.anim.sw,org.anim.sh,org.x,org.y,org.anim.sw,org.anim.sh,org.anim.flpd)
+  --center core sprite
+  sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
+  reset_pal()
+
+  local orgcx,orgcy=get_org_center(org)
+  --pset(orgcx,orgcy,10)
+  --oval(orgcx-org.ai.aware_r,orgcy-org.ai.aware_r,orgcx+org.ai.aware_r,orgcy+org.ai.aware_r,10)
+  print_outl(org.life,7,5,true,org.x,org.y+hud_top)
+
+
+  if (not org.player) then
+   --health bar
+   if (org.dmg_cdwn<dmg_cdwn) then
+    local bc
+    if ((org.life/org.stats.max_health)<=0.2) then --low life,red
+     bc=8
+    elseif ((org.life/org.stats.max_health)<=0.5) then --mid life,yellow
+     bc=10
+    else --high life, green
+     bc=11
+    end
+    local bx=(org.x+(org.gfx.sz_nms[1]/2))-6
+    local by=(org.y+(org.gfx.sz_nms[1]/2))-7
+    local pc=map_range(org.life,0,org.stats.max_health,0,12,true)
+    rectfill(bx,by,bx+12,by,0)
+    rectfill(bx,by,bx+pc,by,bc)
+   end
+  end
+ end
+end
+
+--when collision occurs but nothing can happen
+function bump(org)
+	if (org.bnc_cdwn>=15) then
+		sfx(12) --bumping sound
+		org.bnc_cdwn=0
+	end
+end
+-->8
+
+--org. matter functions
+function make_matter(x,y,size,qty)
+	local nmatter={
+		x=x,y=y,
+		size=size or 0,
+		qty=qty or 1+size,
+		colour=15
+	}
+	
+	return nmatter
+end
+
+--spawns org. matter on game world
+function create_matter()
+ local spawnx=rndb_f(up_crnr,lo_crnr)
+ local spawny=rndb_f(up_crnr,lo_crnr)
+	local nmatter=make_matter(spawnx,spawny,rndb_f(1,4))
+	add(level_matter,nmatter)
+end
+
+function draw_matter()
+ local sx,sy,sd,uc
+	for dmatter in all(level_matter) do
+  --probably change this later to read from a table
+  if (dmatter.size==1) then
+   sx=76
+   sy=11
+   sd=1
+   uc=0
+  elseif (dmatter.size==2) then
+   sx=78
+   sy=10
+   sd=3
+   uc=1
+  elseif (dmatter.size==3) then
+   sx=81
+   sy=9
+   sd=5
+   uc=2
+  elseif (dmatter.size==4) then
+   sx=86
+   sy=8
+   sd=7
+   uc=3
+  end
+  sspr(sx,sy,sd,sd,dmatter.x-uc,dmatter.y-uc)
+	end
+end
+-->8
+--gene and evolution functions
+
+
+-->8
+--ui functions
+function draw_hud()
+
+ --health meter
+ local dmg_miny,dmg_maxy=2,21
+ for i=0,4 do
+  sspr(38,0,4,19,3+(4*i),3+hud_top)
+ end
+ local dmg_val=map_range(porg.stats.max_health-porg.life,0,porg.stats.max_health,dmg_miny,dmg_maxy,true)
+ rectfill(3,dmg_miny+hud_top,21,dmg_val+hud_top,5)
+
+ --top section
+ sspr(0,86,101,26,0,0+hud_top)
+ sspr(101,86,4,8,101,0+hud_top)
+
+ --bottom section
+ sspr(38,112,64,16,38,112+hud_btm)
+ sspr(101,93,27,35,101,93+hud_btm)
+
+ --level up bar
+ local lbmn,lbmx,lbty,lbby=33,95,12,14 --min x, max x, top y, bottom y
+ local lbval=map_range(lmeter_cur,0,lvlup_goal,lbmn,lbmx,true)
+ rectfill(lbmn,lbty+hud_top,lbval,lbby+hud_top,11)
+ --level number
+ print_outl(pad_number(porg.level,2,false),7,5,true,26,3+hud_top)
+ --matter goal bar
+ local mbmn,mbmx,mbty,mbby=56,65,18,22
+ local mbval=map_range(mmeter_cur,0,matter_goal,mbmn,mbmx,true)
+ rectfill(mbmn,mbty+hud_top,mbval,mbby+hud_top,15)
+ --matter number
+ print_outl(pad_number(plyr.c_matter,4,false),7,5,true,35,18+hud_top)
+ --enzymes number
+ print_outl(pad_number(plyr.c_enzys,4,false),7,5,true,80,18+hud_top)
+ 
+ --print_outl(porg.id,7,5,true,80,26+hud_top)
+ print_outl("porg atk: "..porg.stats.atk,7,5,true,80,26+hud_top)
+end
+
+
+-->8
+--animation functions
+
+--non flip animations
+function make_anim(sx,sy,sw,sh,stx,frames,timing,flp)
+ local nanim={
+  sx=sx,sy=sy,sw=sw,sh=sh, --position and size of the frame
+  frames=frames,timing=timing,
+  flp=false,flpd=false,
+  stx=stx, --coords of the first frame
+  f_prog=0 --frame progress
+ }
+ return nanim
+end
+
+--flip animations
+function make_flp_anim(sx,sy,sw,sh,timing)
+ local nanim={
+  flp=true,flpd=false, --frame
+  sx=sx,sy=sy,sw=sw,sh=sh, --position and size of the frame
+  frames=1,timing=timing,stx=sx,f_prog=0 --frame progress
+ }
+ return nanim
+end
+
+--call when need to change org sprites because of change in size level
+function set_org_anim_sprites(org)
+ set_size_sprites(org)
+ org.anim=make_flp_anim(org.gfx.sz_nms[2],org.gfx.sz_nms[3],org.gfx.sz_nms[1],org.gfx.sz_nms[1],0.15)
+end
+
+--updates animation progress
+function upd_anim(anim)
+ anim.f_prog+=(anim.timing) --advance frame progress
+ if (anim.f_prog>=1) then --advance frame when progress completes
+  if (anim.flp) then --if flip animation just return to start frame and flip
+   anim.sx=anim.stx
+   if (anim.flpd) then anim.flpd=false else anim.flpd=true end
+  else
+   anim.sx+=anim.sw
+  end
+  anim.f_prog=0
+ end
+ if (anim.sx>=(anim.stx+(anim.sw*(anim.frames-1))+1)) then anim.sx=anim.stx end
+end
+-->8
+--fx functions
+dither = split("0x0000.8,0x8000.8,0x8020.8,0xa020.8,0xa0a0.8,0xa4a0.8,0xa4a1.8,0xa5a1.8,0xa5a5.8,0xe5a5.8,0xe5b5.8,0xf5b5.8,0xf5f5.8,0xfdf5.8,0xfdf7.8,0xfff7.8,0xffff.8,0xffff.8",",")
+cam_trans_spd=0.07
+cx_dif=0
+cy_dif=0
+
+--smooths camera movement to follow porg
+function update_camera()
+ local org_c_ofstx,org_c_ofsty=62,67 --offset from center of porg
+ local cx_porg,cy_porg=get_org_center(porg)
+ cx_dif=(cx_porg-org_c_ofstx)-cam_x
+ cy_dif=(cy_porg-org_c_ofsty)-cam_y
+
+ if (abs(cx_dif)<0.1) cx_dif=0
+ if (abs(cy_dif)<0.1) cy_dif=0
+
+ if (not camera_out()) then
+  cx_dif*=0.05
+  cy_dif*=0.05
+  --cx_dif=0
+  --cy_dif=0
+ else
+  cx_dif*=cam_trans_spd
+  cy_dif*=cam_trans_spd
+ end
+
+ cam_x+=cx_dif
+ cam_y+=cy_dif
+
+ camera(cam_x,cam_y)
+end
+
+--create fx particle
+function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,c_table)
+	local fx={
+		x=x,y=y,
+		t=0,die=die,
+		dx=dx,dy=dy,
+		grav=grav,
+		grow=grow,
+		shrink=shrink,
+		r=r,
+		c=0,
+		c_table=c_table
+	}
+	add(fx_table,fx)
+end
+
+--update fx particles
+function upd_fx(fx_table)
+	for fx in all(fx_table) do
+		
+		--lifetime
+		fx.t+=1
+		if fx.t>fx.die then del(fx_table,fx) end
+		
+		--color
+		if fx.t/fx.die < 1/#fx.c_table then
+			fx.c=fx.c_table[1]
+		elseif fx.t/fx.die < 2/#fx.c_table then
+			fx.c=fx.c_table[2]
+		elseif fx.t/fx.die < 3/#fx.c_table then
+			fx.c=fx.c_table[3]
+		elseif fx.t/fx.die < 4/#fx.c_table then
+			fx.c=fx.c_table[4]
+		elseif fx.t/fx.die < 5/#fx.c_table then
+			fx.c=fx.c_table[5]
+		else
+			fx.c=fx.c_table[6]
+		end
+		
+		--physics
+		if fx.grav then fx.dy+=.5 end
+		if fx.grow then fx.r+=.1 end
+		if fx.shrink then fx.r-=.1 end
+		
+		--movement
+		fx.x+=fx.dx
+		fx.y+=fx.dy
+		
+	end
+end
+
+function draw_fx(fx_table)
+	for fx in all(fx_table) do
+		--draw pixel for size 1, draw
+		--circle for larger
+		if fx.r<=1 then
+			pset(fx.x,fx.y,fx.c)
+		else
+			circfill(fx.x,fx.y,fx.r,fx.c)
+		end
+	end
+end
+
+--motion trail effect
+function trail(fx_table,x,y,w,c_table,num)
+	for i=0,num do
+		add_fx(
+			fx_table,
+			x+1+rnd(w-2), --x
+			y+1+rnd(w-2), --y
+			15+rnd(15), --die
+			0, --dx
+			0, --dy
+			false, --gravity
+			false, --grow
+			false, --shrink
+			1, --radius
+			c_table --color_table
+		)
+	end
+end
+
+function spawn_trail(org)
+ local ctable=org.gfx.c_table
+ local ltrail_colors={ctable[1],ctable[2],ctable[3]}
+ trail(level_fx,org.x+1,org.y+1,org.gfx.sz_nms[1]-2,ltrail_colors,((trail_amount*org.sz_lvl)+2)/3)
+end
+
+--draws outline of sprite
+function outl_spr(sx,sy,sw,sh,col_outl,x,y,flp)
+ --zero palette to outline color
+ for c=1,15 do pal(c,col_outl) end
+ 
+ --draw outline
+ sspr(sx,sy,sw,sh,x+1,y,sw,sh,flp)
+ sspr(sx,sy,sw,sh,x-1,y,sw,sh,flp)
+ sspr(sx,sy,sw,sh,x,y+1,sw,sh,flp)
+ sspr(sx,sy,sw,sh,x,y-1,sw,sh,flp)
+ 
+ --reset palette
+ reset_pal()
+end
+
+--prints text with outline
+--"\^o<color><bits>"
+--<color>: a single hex digit (0-f) representing the outline color.
+--<bits>: two hex digits indicating which of the 8 neighboring pixels to draw (from 01 to ff).
+--ff: full 8-way outline.
+--5a: 4-way cardinal outline (up, down, left, right).
+--
+--col outl is now given as a single-digit bit that points to one color in the palette
+--"full" tells wether outline is full (all 8 sides of the pixel) or not (just the four cardinal sides)
+function print_outl(txt,txt_col,outl_col,full,x,y)
+ local bits=""
+ if (full) do bits="ff" else bits="5a" end
+ local str="\^o"..outl_col..bits..txt
+ print(str,x,y,txt_col)
+end
+
+function reset_pal()
+	pal()
+	pal(custom_pal,1)
+end
+
+--get corresponding color table from color number
+function get_clr_tbl(col)
+ local lc_table={}
+ if (col==1) lc_table={14,8,2,5}
+ if (col==2) lc_table={12,13,1,5}
+ if (col==3) lc_table={10,9,4,2}
+ if (col==4) lc_table={11,3,1,5}
+ return lc_table
+end
+
+--sets org's sprite list from size level
+function set_size_sprites(org)
+ local src="8,8,0,10,2,4,2|10,0,8,3,11,4,3|12,0,18,4,22,4,4|14,0,30,4,34,6,4|16,0,44,5,49,6,5|18,0,60,6,66,10,6|20,18,46,24,52,10,6|22,16,0,23,7,10,7|24,14,22,21,29,12,7"
+
+ local size_tbl={}
+ local size_tbls=split(src,"|",false)
+
+ --index is size level
+ --then: dimensions(w*h),base x,base y,core x,core y,core size,core offset
+ for i=1,9 do
+  local nsize_tbl={
+   nums=split(size_tbls[i],",")
+  }
+  add(size_tbl,nsize_tbl,i)
+ end
+
+ org.gfx.sz_nms=size_tbl[org.sz_lvl].nums
+end
+
+--draws the background in game state
+function game_background()
+ poke(24372,1)
+
+ local uc=-20 --upper screen corner
+ local lc=147 --lower screen corner
+ local i=16
+ local c=5
+
+ camera(cam_x,cam_y)
+ fillp(▒)
+ --further background objects
+ for ind=1,60 do
+  circfill(bg_objects[ind].x,bg_objects[ind].y,bg_objects[ind].sz,bg_objects[ind].c)
+ end
+
+ while lc>=63 do
+  camera()
+  fillp(dither[i])
+  ovalfill(uc,uc,lc,lc,c)
+  uc+=3
+  lc-=3
+  i-=1
+  if ((i<=0 and c==5)) then
+   c=1
+   i=16
+   fillp(▒)
+   --closer background objects
+   for ind=61,120 do
+    camera(cam_x,cam_y)
+    circfill(bg_objects[ind].x,bg_objects[ind].y,bg_objects[ind].sz,bg_objects[ind].c)
+   end
+  end
+ end
+ camera()
+ fillp()
+end
+
+--moves bg objects for parallax effect
+function upd_bg_objects()
+ for i=1,30 do
+  bg_objects[i].x+=(cx_dif*0.5)
+  bg_objects[i].y+=(cy_dif*0.5)
+ end
+ for i=31,60 do
+  bg_objects[i].x+=(cx_dif*0.2)
+  bg_objects[i].y+=(cy_dif*0.2)
+ end
+end
+
+--checks if the player has moved outside of the deadzone
+function camera_out()
+ local c_dx=abs(((porg.x+(porg.gfx.sz_nms[1]/2))-64)-cam_x)
+ local c_dy=abs(((porg.y+(porg.gfx.sz_nms[1]/2))-64)-cam_y)
+ local dist_sqr=abs(c_dx*c_dx)+abs(c_dy*c_dy)
+ local dist=abs(sqrt(dist_sqr))
+ return dist>=40
+end
+-->8
+--auxiliar functions
+
+function sign(num)
+ if (num>=0) then
+  return 1
+ else
+  return -1
+ end
+end
+
+function rndb_f(low,high)
+	return flr(rnd(high-low+1)+low)
+end
+
+function rndb(low,high)
+	local rndv=rnd((high+0.0001)-low)+low
+	if (rndv>high) then rndv=high end
+	if (rndv<low) then rndv=low end
+	return rndv
+end
+
+function rchance(percent)
+	local chance=rnd()
+	return chance<=percent
+end
+
+function normalize_move(org)
+ local d_sum=abs(org.dx)+abs(org.dy)
+ if (d_sum>org.stats.max_speed) then
+  local dx_perc=(abs(org.dx)/d_sum)*100
+  local dy_perc=(abs(org.dy)/d_sum)*100
+  local d_dif=d_sum-org.stats.max_speed
+  local nmax=org.stats.max_speed+(d_dif/2)
+  org.dx=(nmax*(dx_perc/100))*sign(org.dx)
+  org.dy=(nmax*(dy_perc/100))*sign(org.dy)
+ end
+end
+
+--restrains org movement to within the map bounds
+function fix_move_bounds(org)
+	org.x = mid(org.x,up_crnr,lo_crnr-org.gfx.sz_nms[1])
+	org.y = mid(org.y,up_crnr,lo_crnr-org.gfx.sz_nms[1])
+end
+
+--returns distance between two points
+function distance(xa,ya,xb,yb)
+ local dx = xb-xa
+ local dy = yb-ya
+ local dsquared = (dx*dx)+(dy*dy)
+ return abs(sqrt(dsquared))
+end
+
+--calculates collision between two circles
+function cir_cir_colis(ax,ay,ar,bx,by,br)
+ local dx,dy,rsum = bx-ax, by-ay, ar+br
+ dx=abs(dx)
+ dy=abs(dy)
+ return (abs((abs(dx*dx)+abs(dy*dy)))) <= rsum*rsum
+end
+
+function table_clone(table)
+	local ctable={}
+	
+	for key,value in pairs(table) do ctable[key]=value end
+	
+	return ctable
+end
+
+--generate a random alfanumerical id with the specified length
+function random_id(length)
+ local nid=""
+ --local charas=unpack(split("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9"))
+ local charas=split("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9")
+ if (length<=0) do return nid end
+ for i=1,length do
+  local rn=rndb_f(1,#charas)
+  nid..=charas[rn]
+ end
+ return nid
+end
+
+--finds an org from the level by it's id
+function find_org_id(table,id)
+ local orgf
+ local found=false
+ for i=1,#table do
+  if (table[i].id==id) then
+   found=true
+   orgf=table[i]
+  end
+ end
+ if (found) then return orgf else return false end
+end
+
+--linear interpolation
+function lerp(a,b,t)
+ return a+(b-a)*t
+end
+
+--converts a number from an interval to another
+function map_range(in_value,in_min,in_max,out_min,out_max,in_bounds)
+ local value=((in_value-in_min)/(in_max-in_min))*(out_max-out_min)+out_min
+
+ --returns the base value
+ if (not in_bounds) return value
+
+ --returns the value restricted to the specified interval
+ if (out_min<out_max) then
+  return max(min(value,out_max),out_min)
+ else
+  return max(min(value,out_min),out_max)
+ end
+end
+
+--pads out a number adding 0's to either side of its
+function pad_number(num,length,right)
+ if (#tostr(num)>=length) return num
+ if (right) then
+  return pad_number(num,length-1,right).."0"
+ else
+  return "0"..pad_number(num,length-1,right)
+ end 
+end
+
+function get_org_center(org)
+ local cx,cy
+ local org_r=(org.gfx.sz_nms[1]/2)-1
+ cx=org.x+org_r
+ cy=org.y+org_r
+ return cx,cy
+end
+
+function read_args(str)
+ return unpack(split(str))
+end
+
+function debug_dorgcolis(org)
+ --print("dis: "..org.ddist,org.x,org.y,7)
+ --print("rsum: "..org.drsum,org.x,org.y+7,7)
+ --print("x:"..org.x.." y:"..org.y,org.x,org.y+14,7)
+ local xx,yy=get_org_center(org)
+ local sz=org.gfx.sz_nms[1]
+ if (org.sz_lvl%2==0) then
+  sz-=1
+ end
+ local ss=sz-1
+ --circ(xx+1,yy+1,rr,11)
+ --oval(org.x,org.y,org.x+ss,org.y+ss,11)
+end
+
+function debug_orgcolis(org,oorg)
+ local dx=abs(oorg.x-org.x)
+ local dy=abs(oorg.y-org.y)
+ local dist_sqr=(dx*dx)+(dy*dy)
+ local rsum=(org.gfx.sz_nms[1]/2)+(oorg.gfx.sz_nms[1]/2)
+ org.ddist=abs(dist_sqr)
+ org.drsum=rsum*rsum
+end
+
+-->8
+__gfx__
+00000000000e0e000000000000e00000000000baba000000000000000000000000008800dbb007770000000000c0000000880000000c00000002222222000000
+000000000e888800000000e000e00ee0000000bbbb0000000000000000000000000088dd0bb04fff70000000000cc000880a88000cca00000222222222220000
+007007000877288e00000e000e00e0000ee000abab00000000000000000000000000d0000d004fff70000030000a0c080a0a0a80ca0a00002222222222222000
+00077000e877228000e00e0008008000e00000bbbb000000000000000000000000000d0000d04fff70000333000a0aca0a0a0a080a0a00022222222222222200
+000770000855558e00e00080eeeeee08000000bbbb000000000000000000000000000d0000d0044407003030300a080c0a0a0ac08a0a00222222222222288820
+00700700e8855880000e00ee888888ee00ee00b3b300000000000000000000000000cc00daa000004f70003000088000cc0acc00088a00222222222288888820
+00000000008888e000008e8822222288e800e0bbbb00000000000000000000000000ccdd0aa00000040000300080000000cc0000000802222222228888888882
+0000000000e0e0000e000e8277e77228e000003b3b00000000000000000000000000000000000000000000000000000000000000000002222222288888888882
+00080800e00000000e00e82777ee2e228e0000b3b300000000000000000000000000000000000000000000007770000000000000000002222222888888888882
+0e0eeee80000000000e8e82772e22ee28e8e003b3b000000000000000000000000000000000000000077700ffff7000000000000000002222228888888888882
+00e8888e0e0000000000e822222222228e00ee33330000000000000000000000000000000000000704fff744ffff700000000000000002222228888888888882
+8e877228e0000000ee00e827e5555ee28e0000b3b30000000000000000000000000000000000f04f744ff744ffff700000000000000002222288888888888882
+0e877228e800000000e8e82ee555eee28e8e003333000000000000000000000000000000000000040444f7444fff700000000000000002222288888888888882
+8e855558e00000000000e255ee55ee552e00e033330000000000000000000000000000000000000000444004444f000000000000000000222288888888888820
+0e255552e800000000000e25555ee552e000e0313100000000000000000000000000000000000000000000004440000000000000000000222888888888888820
+e0e2222e000000000e008e2255555522e80000333300000000000000000000000000000000000000000000000000000000000000000000022888888888888200
+008eeee0e000000000ee00ee222222ee00e000131300000000000000000000000000000000000000000000000000000000000000000000002888888888882000
+0e0080800000000000000080eeeeee08000e00313100000000000000000000000000000000000000000000000000000000077777777000000228888888220000
+00000e00e000000000000e0008008000e00e00131300000000000000000000000000000000000000000000000000000007766666666770000002222222000000
+00e0800800000000000ee0000e00e000e0000000000000000000000000000000000000000000000000000000000000007666666666666d000000000000000000
+0080eeee08e000000000000ee00e000e0000000000000000000000000000000000000000000000000000000000000007666666dd666666d00000888800000000
+e00e8888e000000000000000000e000000000000000000000000000000000000000000000000000000000000000000076666dd66dd6666d00008888880000000
+08e877228e800000000000000e0000000000000000000000000000000000000000000000000000000000000000000076666d666666d6666d0088888888000000
+00e877e28e0e0000000000000e00ee00000000000000000000000000000000000000000000000000000000000000007666d666666667666d0088822888000000
+e0e85e558e0000000000e000e00e000e000000000000000000000000000000000000000000000000000000000000007666d666666667666d0082222228000000
+08e255552e80000000000e008008000e00000000000000000000000000000000000000000000000000000000000000766d6666666666766d0022222222000000
+000e2222e00e000000e0080eeeeee0800e000000000000000000000000000000000000000000000000000000000000766d6666666666766d0002222220000000
+0e80eeee08000000000e8ee888888ee0e00000000000000000000000000000000000000000000000000000000000007666d666666667666d0000222200000000
+000080080e000000ee00e8822222288e800e00000000000000000000000000000000000000000000000000000000007666d666666667666d0000000000000000
+000e00e000000000008e822772772228e8e0000000000000000000000000000000000000000000000000000000000076666d66666676666d0000088800000000
+000000e00e00000e000e82777e2e2728e00000000000000000000000000000000000000000000000000000000000000766667766776666d00000888880000000
+000e0800800e000e00e82777ee2222228e0000000000000000000000000000000000000000000000000000000000000766666677666666d00008888888000000
+0e080eeee0800000e8e8227ee222ee228e8e0000000000000000000000000000000000000000000000000000000000007666666666666d000008222228000000
+008ee8888ee8e00000e82222222eeee28e00ee00000000000000000000000000000000000000000000000000000000000dd66666666dd0000002222222000000
+e00e772228e000ee00e827255e5eeee28e00000000000000000000000000000000000000000000000000000000000000000dddddddd000000000222220000000
+08e8772ee28e8000e8e825ee555eeee28e8e00000000000000000000000000000000000000000000000000000000000000000000000000000000022200000000
+00e8222ee28e0e0000e855eeee55ee558e00e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+e0e85e55558e0000000e255eee555552e000e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+08e25ee5552e80000e8e2555ee555552e80000000000000000000000000000000000000000000000000000000000000000000000000055000000000000000770
+000e255552e00e00e008e2255555522e00ee00000000000000000000000000000000000000000000000000000000000000000000005522550000000000007700
+0e8ee2222ee80000000e0ee222222ee8e00000000000000000000000000000000000000000000000000000000000000000000000005222250222200000077000
+00080eeee080e00000e0080eeeeee0800e0000000000000000000000000000000000000000000000000000000000000000000000052222225222200000070000
+00e0080080e000000000e000800800e0000000000000000000000000000000000000000000000000000000000000000000000000052888825888800000000000
+0000e00e000000000000e000e00e000e000000000000000000000000000000000000000000000000000000000000000000000000005288250888800000700000
+0000000e00e00000000000ee00e00000000000000000000000000000000000000000000000000000000000000000000000000000005522550000000000000000
+000e00e000e000000000000000e00000000000000000000000000000000000000000000000000000000000000000000000000000000055000000000000000000
+000e0080080000000000000000e0000e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000080eeee000ee0000000000e0000e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0000ee8888ee800000000e0008000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+ee00e772228e000000000e000eeeeee000ee00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+008e8772ee28e8e00000008ee888888ee80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000e82222e28e00e000000e8882222888e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+e00e855e5558e00000ee00e8222277228e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0e8e25ee5e52e80000008e8827722e2288e800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0000e255552e00ee00000e8227722ee228e0ee000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0008ee2222ee000000000e82eee222e228e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0ee000eeee08000000000e827255552228e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000aaaa00
+000000800800e00000ee0e82ee555e5528e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000aaaaaa0
+00000e000e00e00000008e255ee5eee552e80000000000000000000000000000000000000000000007dddd0000000000000070000000000000099900aa5555aa
+00000e00e0000000000000e25555ee552e00ee00000000000000000000000000000000000000000007d17d0000000000000070000000000000959590aa5aa5aa
+0000000e000e0000000000e2225555222e000000000000000000000000000000000000000000000007d17d000000000000777770000000000099599099599599
+0000000e00e000000000008ee222222ee8000000000000000000000000000000000000000000000007d17d000000000000007000000000000045954099555599
+000e0008008000000000ee000eeeeee000e00000000000000000000000000000000000000000000007d17d000000000000007000000000000004440009999990
+000e000eeee000ee000000000800008000e00000000000000000000000000000000000000000000007d17d000000000000000000000000000000000000999900
+00008ee8888ee800000000000e0000e000000000000000000000000000000000000000000000000007d17d000000000000000000000000000000000000000000
+0000e88222288e0000000000e0000e0000000000000000000000000000000000000000000000000007d17d000000000000000000000000000000000000000000
+e000e8772e228e00000000000000000000000000000000000000000000000000000000000000000007d17d000000000000000000000000000000000000000000
+0e8e827722e228e8ee0000000000000000000000000000000000000000000000000000000000000007d17d00000000000000000000000000000000009aa00000
+000e8222222228e0000000000000000000000000000000000000000000000000000000000000000007676d000000000000000000000000000000000009aa0000
+000e85e555ee58e00000000000000000000000000000000000000000000000000000000000000000076d6d000000000000007777000000aa00009aa0009aa000
+ee8e25ee55ee52e8e00000000000000000000000000000000000000000000000000000000000000007d57d00007770000007666670000aa0000009aa009aaa00
+0000e25e55552e000e00000000000000000000000000000000000000000000000000000000dd000007d57d00076667000076dddd6d00aa000000009aa009aaa0
+0000e22555522e0000000000000000000000000000000000000000000000000000000000dd55dd0007d57d0076ddd6d0076dddddd6d00aaa00000009aa009aaa
+00008ee2222ee80000000000000000000000000000000000000000000000000000000000d5555d0007d57d076ddddd6d076dddddd6d000a00000009aa009aaa0
+00ee000eeee000e00000000000000000000000000000000000000000000000000000000d5555557007d57d076ddddd6d076dddddd6d00a00000009aa009aaa00
+00000008008000e00000000000000000000000000000000000000000000000000000000d5555557007d57d076ddddd6d076dddddd6d0000000009aa0009aa000
+0000000e00e00000000000000000000000000000000000000000000000000000000000007555570007d57d0076ddd6d00076dddd6d0000000000000009aa0000
+000000e000e00000000000000000000000000000000000000000000000000000000000007755770007676d000d666d00000d6666d0000000000000009aa00000
+0000000000000000000000000000000000000000000000000000000000000000000000000077000000ddd00000ddd0000000dddd000000000000000000000000
+00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000123
+00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004567
+000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000089ab
+0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cdef
+00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+d6d6d6666777777766666d6d6d66666666d6d666666d6d6d666666d6d6d666666d6d6d666666d6d6d666666d6d6d666666d6d6d6d00000000000000000000000
+6d6d666776666666776666d6d6666666666d66dddd66d6d66dddd66d6d66dddd66d6d66dddd66d6d66dddd66d6d66dddd66d6d66d00000000000000000000000
+d6d667766ddddddd6677666d6666666666666d6666d66d66d6666d66d66d6666d66d66d6666d66d66d6666d66d66d6666d66d66d000000000000000000000000
+6d66766dd0000000dd667666666666666666d6dddd67666d6dddd67666d6dddd67666d6dddd67666d6dddd67666d6dddd67666d0000000000000000000000000
+d66766d00000000000d6676666666666666d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd6766d0000000000000000000000000
+66766d0000000000000d66d666666666666d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d00000000000000000000000000
+6676d00000000000000076d666666666666d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d00000000000000000000000000
+676d0000000000000000076d66666666666d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d00000000000000000077777777
+676d0000000000000000076d666666666666d6dddd67666d6dddd67666d6dddd67666d6dddd67666d6dddd67666d6dddd676d000000000000000007766666666
+76d000000000000000000076d666666666d6676666766d6676666766d6676666766d6676666766d6676666766d6676666766d00000000000000007666dddd666
+76d000000000000000000076d66666666666667777666666677776666666777766666667777666666677776666666777766d0000000000000000076dd6666dd6
+76d000000000000000000076d66636666ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd66d00000000000000000766d666666d6
+76d000000000000000000076d6633366d55555555555555555555555555555555555555555555555555555555555555576d0000000000000000076d666666667
+76d000000000000000000076d6363636d55555555555555555555555555555555555555555555555555555555555555576d0000000000000000076d666666667
+76d000000000000000000076d6663666d5555555555555555555555555555555555555555555555555555555555555557d00000000000000000766d666666667
+76d000000000000000000076d666366667777777777777777777777777777777777777777777777777777777777777776d00000000000007777666d666666667
+676d0000000000000000076d6666666666666666666666666666666666666666666666666666666666666666666666666d000000000007766666666d66666676
+676d0000000000000000076d66677766666666666666666666666666dddddddddd666668866dbb6666666666666666666d000000000776667777777dd6666776
+6676d00000000000000076d6664fff76666666666666666666666d6d555555555576d6688dd6bb6666666666666666666d000000007666776666666777777666
+66766d0000000000000766d6664fff766666666666666666666666dd5555555555766d6d6666d66666666666666666666d00000007667766ddddddd667766666
+d66766700000000000766d66664fff7666666666666666666666dddd55555555557ddd66d6666d6666666666666666666d000000766766dd6666666dd66d6666
+6d667667700000007766d666d66444676666666666666666666666dd5555555555766d66d6666d6666666666666666666d00000766766d66ddddddd66d66d666
+d6d66dd66777777766dd666d6d66664f766666666666666666666d6d555555555576d66cc66daa6666666666666666666d0000076766d6ddddddddddd6d66d66
+6d6d666dd6666666dd6666d6d6d66664666666666666666666666666777777777766666ccdd6aa6666666666666666666d000076676d6ddddddddddddd676d66
+666666666ddddddd66666666666666666666666666666666666666666666666666666666666666666666666666666666d000007676d6ddddddddddddddd676d6
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd0000007676d6ddddddddddddddd676d6
+d6d6d666666d6d6d00000000777777000000000000000000000000000000000000000000000000000000000000000000000007676d6ddddddddddddddddd676d
+6d6d66666666d6d600000007666666770000000000000000000000000000000000000000000000000000000000000000000776676d6ddddddddddddddddd676d
+d6d6666dd6666d6d00000007666666667000000000000000000000000000000000000000000000000000000000000000777666676d6ddddddddddddddddd676d
+6d666dd66dd666d60000000ddddd66666700000000000077777777777777777777777777777777777777777777777777666d66676d6ddddddddddddddddd676d
+d666d666666d666d000000000000ddd666770000000077666666666666666666666666666666666666666666666666666666d6676d6ddddddddddddddddd676d
+666d666666667666000000000000000dd6667700000766dddd6666666dddd6666666dddd6666666dddd6666666dddd6666dddd676d6ddddddddddddddddd676d
+666d666666667666666666d0000000000ddd660000766d6666d66d66d6666d66d66d6666d66d66d6666d66d66d6666d6dd66d6676d6ddddddddddddddddd676d
+66d66666666667666666dd70000000000000d6000076d6dddd67666d6dddd67666d6dddd67666d6dddd67666d6dddd67666d666676d6ddddddddddddddd676d6
+66d66666666667666666d7600000000000007600076d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd67666ddd676d6ddddddddddddddd676d6
+666d666666667666666d76600000000007776600076d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd6766d666d676d6ddddddddddddd676d66
+666d666666667666666d7660000000077666dd00076d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d666667766d6ddddddddddd6766d66
+d666d6666667666d666d76600000777666dd0000766d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6dddddd676d6666676d66766ddddddd66766d66d
+6d666776677666d666d76667777766666d0000007666d6dddd67666d6dddd67666d6dddd67666d6dddd67666d6dddd6766d66666766d667766666667766d66d6
+d6d6666776666d6d6dd7666766666666d000000766d6676666766d6676666766d6676666766d6676666766d667666676666d66676666dd66777777766dd66d6d
+6d6d66666666d6d6d7766667666666dd000000766d6d66777766d6d66777766d6d66777766d6d66777766d6d66777766d6667776666666dd6666666dd666d6d6
+d6d6d666666d6d6d76666660dddddd0000000076d6d6d666666d6d6d666666d6d6d666666d6d6d666666d6d6d666666d6d66666666666666ddddddd6666d6d6d
+__sfx__
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000100001a7501c7501d7501f7502275024750267502975028750247501d7501a7501e7501f75028750287501c750291002710023100201001c1001910015100121000f1000d1000b10009100081000710006100
+0000000025050220501d0501905014050130501105010050100501105013050170501a0501e05020050250502c050230001600024000250002700017000170001700017000170001800000000000000000000000
+4901000015020160201602014020110200e0200d0200d0200f02011020170201b0201e02021020240202402000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000000001634014340143401334013340123401234011340103300d3300c3300b33009200141001410009100091000d10011700117002b7002c7002c7002a700257001f7001b7001970015700137000000000000
+9001000016030120300f0300d03009030090300703007030070300603006030060300503005030040300403003030030300000000000000000000000000000000000000000000000000000000000000000000000
+000100000972008720047200572008720087200972006700087000870009700097000a70000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000100000974008740047400574008740087400974003700037000370004700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+002000200675006750067500675006750067500675006750027500275002750027500275002750027500475009750097500975009750097500975009750097500b7500b7500b7500b7500b7500b7500b75008750
