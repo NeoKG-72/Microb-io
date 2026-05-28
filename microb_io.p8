@@ -196,6 +196,17 @@ end
 --evo catalogue state
 
 -->8
+--player functions
+
+function test_dash()
+ local dash_endx=porg.x+(porg.dx*30)
+ local dash_endy=porg.y+(porg.dy*30)
+ dash_trail(level_fx,porg.x,porg.y,dash_endx,dash_endy,1,porg.gfx.c_table)
+ porg.x=dash_endx
+ porg.y=dash_endy
+end
+
+-->8
 --organism functions
 
 --base org data and creation
@@ -309,9 +320,11 @@ function create_aiorg()
  norg.life=norg.level*10
  set_org_anim_sprites(norg)
  norg.gfx.c_table=get_clr_tbl(norg.gfx.col)
-	
-	add(level_orgs,norg)
+
 	upd_org_base_stats(norg)
+ norg.life=norg.stats.max_health
+
+	add(level_orgs,norg)
 end
 
 function set_ai_params(org,ai_type,chaser,runner,max_speed,col,level,sz_lvl)
@@ -371,10 +384,9 @@ function player_action()
   --set_org_anim_sprites(porg)
  end
  if (btnp(🅾️)) then
-  porg.gfx.col+=1
-  if (porg.gfx.col>4) porg.gfx.col=1
-  porg.gfx.c_table=get_clr_tbl(porg.gfx.col)
+  test_dash()
  end
+
 end
 
 --consumes player movement
@@ -396,7 +408,6 @@ function move_playerorg()
 	--collision with other organisms
 	for oorg in all(level_orgs) do
 		if (check_coli_orgs(porg,porg.nx,porg.ny,oorg)) then
-   debug_orgcolis(porg,oorg)
 			if (rchance(0.80)) then
 				if (rchance(0.5)) then porg.dx=0	else	porg.dy=0	end
 			end
@@ -451,7 +462,6 @@ function move_aiorg(org)
 	for oorg in all(level_orgs) do
   if (check_coli_orgs(org,org.nx,org.ny,oorg)) then
    if (oorg.player) then
-    debug_orgcolis(org,oorg)
    else
     --org.ddist=0
     --org.drsum=0
@@ -603,7 +613,7 @@ end
 function hit_org(org,oorg)
 	if (oorg.dmg_cdwn>=45) then
   if (org.stats.atk>=oorg.stats.def) then
-   oorg.life-=mid((flr(org.stats.atk-oorg.stats.def)),0,org.level*10)
+   oorg.life-=mid((flr(org.stats.atk-oorg.stats.def)),0,org.stats.max_health)
    oorg.dmg_cdwn=0
    oorg.dmg_f_cdwn=0
    sfx(11)
@@ -611,6 +621,7 @@ function hit_org(org,oorg)
   else
    bump(org)
   end
+  --provocation
   if (not oorg.player and (oorg.ai.ai_type==2 or oorg.ai.ai_type==3)) oorg.ai.chaser=true
 	else
 		bump(org)
@@ -703,11 +714,13 @@ function draw_org(org)
   local orgcx,orgcy=get_org_center(org)
   --pset(orgcx,orgcy,10)
   --oval(orgcx-org.ai.aware_r,orgcy-org.ai.aware_r,orgcx+org.ai.aware_r,orgcy+org.ai.aware_r,10)
-  print_outl(org.life,7,5,true,org.x,org.y+hud_top)
-
+  --ovalfill(orgcx-(org.gfx.sz_nms[1]/2),orgcy-(org.gfx.sz_nms[1]/2),orgcx+(org.gfx.sz_nms[1]/2),orgcy+(org.gfx.sz_nms[1]/2),6)
+  --print_outl(org.life,7,5,true,org.x,org.y+hud_top)
+  --print_outl(org.stats.atk,7,5,true,org.x,org.y+7+hud_top)
+  --print_outl(org.stats.def,7,5,true,org.x,org.y+14+hud_top)
 
   if (not org.player) then
-   --health bar
+   --health bar on ai orgs
    if (org.dmg_cdwn<dmg_cdwn) then
     local bc
     if ((org.life/org.stats.max_health)<=0.2) then --low life,red
@@ -741,10 +754,8 @@ function make_matter(x,y,size,qty)
 	local nmatter={
 		x=x,y=y,
 		size=size or 0,
-		qty=qty or 1+size,
-		colour=15
+		qty=qty or 1+size
 	}
-	
 	return nmatter
 end
 
@@ -787,7 +798,6 @@ end
 -->8
 --gene and evolution functions
 
-
 -->8
 --ui functions
 function draw_hud()
@@ -826,7 +836,6 @@ function draw_hud()
  --print_outl(porg.id,7,5,true,80,26+hud_top)
  print_outl("porg atk: "..porg.stats.atk,7,5,true,80,26+hud_top)
 end
-
 
 -->8
 --animation functions
@@ -939,10 +948,10 @@ function upd_fx(fx_table)
 			fx.c=fx.c_table[3]
 		elseif fx.t/fx.die < 4/#fx.c_table then
 			fx.c=fx.c_table[4]
-		elseif fx.t/fx.die < 5/#fx.c_table then
-			fx.c=fx.c_table[5]
-		else
-			fx.c=fx.c_table[6]
+		--elseif fx.t/fx.die < 5/#fx.c_table then
+			--fx.c=fx.c_table[5]
+		--else
+			--fx.c=fx.c_table[6]
 		end
 		
 		--physics
@@ -964,7 +973,8 @@ function draw_fx(fx_table)
 		if fx.r<=1 then
 			pset(fx.x,fx.y,fx.c)
 		else
-			circfill(fx.x,fx.y,fx.r,fx.c)
+   ovalfill(fx.x,fx.y,fx.x+(fx.r*2),fx.y+(fx.r*2),fx.c)
+			--circfill(fx.x,fx.y,fx.r,fx.c)
 		end
 	end
 end
@@ -992,6 +1002,17 @@ function spawn_trail(org)
  local ctable=org.gfx.c_table
  local ltrail_colors={ctable[1],ctable[2],ctable[3]}
  trail(level_fx,org.x+1,org.y+1,org.gfx.sz_nms[1]-2,ltrail_colors,((trail_amount*org.sz_lvl)+2)/3)
+end
+
+function dash_trail(fx_table,start_x,start_y,end_x,end_y,sz,c_table)
+ for i=1,4 do
+  local t_spr_x=porg.x+(((porg.dx*30)/4)*i)+(4-i)
+  local t_spr_y=porg.y+(((porg.dy*30)/4)*i)+(4-i)
+  local trail_r=porg.gfx.sz_nms[1]/2
+  trail_r=1+(((trail_r-1)/4)*i) --particle size
+  local t_spr_l=20+(3*i) --particle lifetime
+  add_fx(level_fx,t_spr_x,t_spr_y,t_spr_l,0,0,false,false,true,trail_r,porg.gfx.c_table)
+ end
 end
 
 --draws outline of sprite
@@ -1118,6 +1139,7 @@ function camera_out()
  return dist>=40
 end
 -->8
+
 --auxiliar functions
 
 function sign(num)
@@ -1260,21 +1282,12 @@ function debug_dorgcolis(org)
  --print("x:"..org.x.." y:"..org.y,org.x,org.y+14,7)
  local xx,yy=get_org_center(org)
  local sz=org.gfx.sz_nms[1]
- if (org.sz_lvl%2==0) then
-  sz-=1
- end
+ --if (org.sz_lvl%2==0) then
+  --sz-=1
+ --end
  local ss=sz-1
  --circ(xx+1,yy+1,rr,11)
  --oval(org.x,org.y,org.x+ss,org.y+ss,11)
-end
-
-function debug_orgcolis(org,oorg)
- local dx=abs(oorg.x-org.x)
- local dy=abs(oorg.y-org.y)
- local dist_sqr=(dx*dx)+(dy*dy)
- local rsum=(org.gfx.sz_nms[1]/2)+(oorg.gfx.sz_nms[1]/2)
- org.ddist=abs(dist_sqr)
- org.drsum=rsum*rsum
 end
 
 -->8
