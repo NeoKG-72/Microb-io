@@ -712,7 +712,7 @@ function draw_org(org)
   --oval(orgcx-org.ai.aware_r,orgcy-org.ai.aware_r,orgcx+org.ai.aware_r,orgcy+org.ai.aware_r,10)
   --ovalfill(orgcx-(org.gfx.sz_nms[1]/2),orgcy-(org.gfx.sz_nms[1]/2),orgcx+(org.gfx.sz_nms[1]/2),orgcy+(org.gfx.sz_nms[1]/2),6)
   --print_outl(org.life,7,5,true,org.x,org.y+hud_top)
-  print_outl(org.stats.atk,7,5,true,org.x,org.y+7+hud_top)
+  --print_outl(org.stats.atk,7,5,true,org.x,org.y+7+hud_top)
   --print_outl(org.stats.def,7,5,true,org.x,org.y+14+hud_top)
 
   if (not org.player) then
