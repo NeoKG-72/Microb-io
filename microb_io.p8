@@ -75,11 +75,12 @@ plyr={
  t_nucleos=0,
  level=1,
 	genes={},
-	evos={},
+	pmutations={},
+ amutations={}
 }
 
 --camera position
-cam_x=-600
+cam_x=120
 cam_y=-600
 l_camx=0
 l_camy=0
@@ -194,8 +195,9 @@ function game_draw()
 
  print("score: "..plyr.score,27,18,8)
  --local cx,cy=get_org_center(porg)
- --print("x: "..cx,27,25,8)
- --print("y: "..cy,27,32,8)
+ print("dx: "..porg.dx,27,25,8)
+ print("dy: "..porg.dy,27,32,8)
+ print("tspe: "..abs(porg.dx)+abs(porg.dy),27,39,8)
 
  if (porg.dead) death_draw()
 end
@@ -319,7 +321,7 @@ function create_aiorg()
  set_org_anim_sprites(norg)
  norg.gfx.c_table=get_clr_tbl(norg.gfx.col)
 
-	upd_org_base_stats(norg)
+	set_org_stats(norg)
  norg.health=norg.stats.max_health
 
 	add(level_orgs,norg)
@@ -337,18 +339,32 @@ end
 
 --enhance later
 --call every time org stats need to be recalculated
---leveling up, getting new genes or evos
-function upd_org_base_stats(org)
+--leveling up, getting new genes or mutations
+--if org is npc, ignore genes and mutations
+function set_org_stats(org)
  --set base stats first
- local upd_health, upd_atk, upd_def
+ local upd_hlt,upd_atk,upd_def,upd_spe,upd_reg --base stats
+ local mod_hlt,mod_atk,mod_def,mod_spe,mod_reg=1,1,1,1,1 --stat modifiers
 
- upd_max_health=flr(10+(org.level*0.75))
+ upd_hlt=flr(10+(org.level*0.75))
  upd_atk=flr(1.7+org.level/3)
  upd_def=flr(0.8+org.level/3)
+ --upd_spe
+ --upd_reg
  
- --then layer gene and evo modifications on top when apliccable
+ if (org.player) then
+  --mutation modifications
+  for mutation in all(plyr.pmutations) do
+   if (mutation.name=="fast flagella") mod_spe+=0.25
+   if (mutation.name=="hardened membrane") mod_def+=0.25
+   if (mutation.name=="cytotoxic membrane") mod_atk+=0.25
+   if (mutation.name=="increased biomass density") mod_hlt+=0.25
+  end
+  --gene modifications
+  
+ end
 
- org.stats.max_health=upd_max_health
+ org.stats.max_health=upd_hlt
  org.stats.atk=upd_atk
  org.stats.def=upd_def
  org.ai.aware_r=map_range(org.sz_lvl,1,9,35,74,true)
@@ -356,10 +372,10 @@ end
 
 function create_playerorg()
 	porg = make_org(188,188,1,true)
-	porg.stats.max_speed=2
+	porg.stats.max_speed=5
  porg.gfx.col=1
  porg.gfx.c_table=get_clr_tbl(1)
- upd_org_base_stats(porg)
+ set_org_stats(porg)
  --porg.stats.atk=5
 	add(level_orgs,porg)
 end
@@ -424,9 +440,9 @@ function move_playerorg()
  if (btn(⬆️)) porg.dy-=porg.stats.acc
  if (btn(⬇️)) porg.dy+=porg.stats.acc
 	
- porg.dx=mid(-porg.stats.max_speed,porg.dx,porg.stats.max_speed)
- porg.dy=mid(-porg.stats.max_speed,porg.dy,porg.stats.max_speed)
-	normalize_move(porg)
+ porg.dx=mid(porg.dx,-porg.stats.max_speed,porg.stats.max_speed)
+ --porg.dy=mid(porg.dy,-porg.stats.max_speed,porg.stats.max_speed)
+	--normalize_move(porg)
 	set_nxny(porg)
 	
 	--collision with other organisms
@@ -449,7 +465,7 @@ function move_playerorg()
   end
  end
 	
- normalize_move(porg)
+ --normalize_move(porg)
  porg.x+=porg.dx
  porg.y+=porg.dy
 	
@@ -570,7 +586,7 @@ function check_coli_orgs(org,nx,ny,oorg)
  if (oorg==org) return false
  local org_c=((org.gfx.sz_nms[1])/2)
  local oorg_c=((oorg.gfx.sz_nms[1])/2)
- local result = ((cir_cir_colis(nx+org_c,ny+org_c,org_c,oorg.nx+oorg_c,oorg.ny+oorg_c,oorg_c)) and oorg!=org)
+ local result = ((cir_cir_colis(org.nx+org_c,org.ny+org_c,org_c,oorg.nx+oorg_c,oorg.ny+oorg_c,oorg_c)) and oorg!=org)
  return result
 end
 
@@ -583,6 +599,7 @@ function check_all_org_colis()
  for i=1,#orgs_a do
   ni=i+1
   for ni=i+1,((#orgs_a-i)+ni) do
+   --check_coli_orgs()
    print("a:"..i..", b:"..ni)
   end
  end
@@ -649,7 +666,7 @@ function level_up()
   porg.y-=1
  end
  set_org_anim_sprites(porg)
- upd_org_base_stats(porg)
+ set_org_stats(porg)
 end
 
 --org: org that is hitting
@@ -675,7 +692,7 @@ end
 --regenerate health
 function regen_org(org,percent)
  local max_health=10*org.level
- org.health=mid(org.health*(1+percent),0,max_health)
+ org.health=mid(0,org.health*(1+percent),org.stats.max_health)
 end
 
 --death of org
@@ -756,7 +773,7 @@ function draw_org(org)
      bc=11
     end
     local bx=(org.x+(org.gfx.sz_nms[1]/2))-6
-    local by=(org.y+(org.gfx.sz_nms[1]/2))-7
+    local by=(org.y-2)
     local pc=map_range(org.health,0,org.stats.max_health,0,12,true)
     rectfill(bx,by,bx+12,by,0)
     rectfill(bx,by,bx+pc,by,bc)
@@ -802,7 +819,34 @@ function test_dash(org)
 end
 
 -->8
+--gene and mutation functions
+ --#include microb_io_gene_mutations.lua
 
+function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,c_table)
+ ngene = {
+  name=name,
+  stat_increased=stat_increased,
+  num_increase=num_increase,
+  stat_decreased=stat_decreased,
+  num_decrease=num_decrease,
+  cost=cost,
+  c_table=c_table 
+ }
+ return ngene
+end
+
+function make_mutation(name,active,genes,lsx,lsy,ssx,ssy,c_table)
+ nmutation = {
+  name=name,
+  active=active, --boolean, if false, is passive
+  genes=genes, --genes required to equip
+  lsx=lsx,lsy=lsy,ssx=ssx,ssy=ssy, --sprite coordinates, both big and small sprites
+  c_table=c_table --color table
+ }
+ return nmutation
+end
+
+-->8
 --org. matter functions
 function make_matter(x,y,size,qty)
 	local nmatter={
@@ -899,9 +943,6 @@ function get_pickup(pickup)
 
  del(level_pickups,pickup)
 end
--->8
---gene and evolution functions
-
 -->8
 --ui functions
 function draw_hud()
@@ -1356,7 +1397,7 @@ end
 --calculates collision between two circles
 function cir_cir_colis(ax,ay,ar,bx,by,br)
  local dx,dy,rsum = abs(bx-ax), abs(by-ay), ar+br
- if (dx>35 or dy>35) return false
+ if (dx>30 or dy>30) return false
  dx = mid(dx,0,180)
  dy = mid(dy,0,180)
  return (abs((abs(dx*dx)+abs(dy*dy)))) <= (rsum*rsum)
