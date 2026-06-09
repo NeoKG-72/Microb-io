@@ -75,22 +75,20 @@ plyr={
  t_nucleos=0,
  level=1,
 	genes={},
-	pmutations={},
- amutations={}
+	pmutations={}, --passive mutations
+ amutations={}, --active mutations
+ emutation=1, --currently equipped mutation
 }
+n_amutations=0
 
 --camera position
 cam_x=120
 cam_y=-600
-l_camx=0
-l_camy=0
-n_camx=0
-n_camy=0
 cam_out=false
 
 --matter goals
 matter_goal=50
-lvlup_goal=300
+lvlup_goal=200
 prev_lgoal,lmeter_btm,lmeter_cur=0,0,0
 prev_mgoal,mmeter_btm,mmeter_cur=0,0,0
 heal_p_goal=0.25 --in percentage
@@ -100,10 +98,11 @@ level_matter={}
 level_pickups={}
 level_collisions={}
 
-health={}
 bg_objects={}
 hud_top=0
 hud_btm=0
+x_pressed=false
+o_pressed=false
 
 function game_init()
 	poke(0x5f2e,1) --needed to be able to use custom palettes
@@ -134,6 +133,10 @@ function game_init()
  end
 
 	create_playerorg()
+ local mutation1={name="dash escape",lsx=115,lsy=59,c_cooldown=5,cooldown=5}
+ local mutation2={name="cloak",lsx=102,lsy=46,c_cooldown=30,cooldown=30}
+ add(plyr.amutations,mutation1)
+ add(plyr.amutations,mutation2)
 	sfx(17) --placeholder level music
 end
 
@@ -161,6 +164,9 @@ function game_update()
   create_pickup(ptype)
  end
 
+ n_amutations=#plyr.amutations
+ --n_amutations=0
+ --n_amutations=5
 	upd_orgs()
 	upd_fx(level_fx_btm)
  upd_fx(level_fx_top)
@@ -194,10 +200,8 @@ function game_draw()
  pset(63,63,7)
 
  print("score: "..plyr.score,27,18,8)
- --local cx,cy=get_org_center(porg)
- print("dx: "..porg.dx,27,25,8)
- print("dy: "..porg.dy,27,32,8)
- print("tspe: "..abs(porg.dx)+abs(porg.dy),27,39,8)
+ print("amutations: "..#plyr.amutations,27,25,8)
+ print("emutation: "..plyr.amutations[#plyr.amutations].name,27,32,8)
 
  if (porg.dead) death_draw()
 end
@@ -224,7 +228,7 @@ function make_org(x,y,l,player)
 		stats={
 			max_health=l*10,
 			max_speed=2,
-			acc=0.4,
+			acc=0.2,
 			atk=5,
 			def=3,
 			reg=0
@@ -327,55 +331,12 @@ function create_aiorg()
 	add(level_orgs,norg)
 end
 
-function set_ai_params(org,ai_type,chaser,runner,max_speed,col,level,sz_lvl)
- org.ai.ai_type=ai_type
- org.ai.chaser=chaser
- org.ai.runner=runner
- org.stats.max_speed=max_speed
- org.gfx.col=col
- org.level=level
- org.sz_lvl=sz_lvl
-end
-
---enhance later
---call every time org stats need to be recalculated
---leveling up, getting new genes or mutations
---if org is npc, ignore genes and mutations
-function set_org_stats(org)
- --set base stats first
- local upd_hlt,upd_atk,upd_def,upd_spe,upd_reg --base stats
- local mod_hlt,mod_atk,mod_def,mod_spe,mod_reg=1,1,1,1,1 --stat modifiers
-
- upd_hlt=flr(10+(org.level*0.75))
- upd_atk=flr(1.7+org.level/3)
- upd_def=flr(0.8+org.level/3)
- --upd_spe
- --upd_reg
- 
- if (org.player) then
-  --mutation modifications
-  for mutation in all(plyr.pmutations) do
-   if (mutation.name=="fast flagella") mod_spe+=0.25
-   if (mutation.name=="hardened membrane") mod_def+=0.25
-   if (mutation.name=="cytotoxic membrane") mod_atk+=0.25
-   if (mutation.name=="increased biomass density") mod_hlt+=0.25
-  end
-  --gene modifications
-  
- end
-
- org.stats.max_health=upd_hlt
- org.stats.atk=upd_atk
- org.stats.def=upd_def
- org.ai.aware_r=map_range(org.sz_lvl,1,9,35,74,true)
-end
-
 function create_playerorg()
 	porg = make_org(188,188,1,true)
-	porg.stats.max_speed=5
  porg.gfx.col=1
  porg.gfx.c_table=get_clr_tbl(1)
  set_org_stats(porg)
+ porg.stats.max_speed=3.1
  --porg.stats.atk=5
 	add(level_orgs,porg)
 end
@@ -391,6 +352,11 @@ function upd_orgs()
      player_action()
     end
 				upd_anim(porg.anim)
+    if (time()%1==0) then
+     for mutation in all(plyr.amutations) do
+      if (mutation.c_cooldown<mutation.cooldown) mutation.c_cooldown+=1
+     end
+    end
 			else
 				move_aiorg(uorg)
 				upd_anim(uorg.anim)
@@ -415,17 +381,20 @@ function player_action()
  --only used now for testing and development, implement actual functions later
 
  if (btnp(❎)) then
-  level_up()
-  --porg.level+=1
-  --set_org_anim_sprites(porg)
-  --death_init()
-  fi+=1
-  fade(fi)
+  --level_up()
+  --fi+=1
+  --fade(fi)
+  x_pressed=true
+  cycle_ability()
+ else
+  x_pressed=false
  end
  if (btnp(🅾️)) then
-  test_dash(porg)
+  o_pressed=true
+  use_ability()
+ else
+  o_pressed=false
  end
-
 end
 
 --consumes player movement
@@ -435,14 +404,14 @@ function move_playerorg()
  porg.dy*=org_fric
 
  --movement input
- if (btn(⬅️)) porg.dx-=porg.stats.acc
- if (btn(➡️)) porg.dx+=porg.stats.acc
- if (btn(⬆️)) porg.dy-=porg.stats.acc
- if (btn(⬇️)) porg.dy+=porg.stats.acc
+ if (btn(⬅️)) porg.dx-=(porg.stats.max_speed*porg.stats.acc)
+ if (btn(➡️)) porg.dx+=(porg.stats.max_speed*porg.stats.acc)
+ if (btn(⬆️)) porg.dy-=(porg.stats.max_speed*porg.stats.acc)
+ if (btn(⬇️)) porg.dy+=(porg.stats.max_speed*porg.stats.acc)
 	
  porg.dx=mid(porg.dx,-porg.stats.max_speed,porg.stats.max_speed)
- --porg.dy=mid(porg.dy,-porg.stats.max_speed,porg.stats.max_speed)
-	--normalize_move(porg)
+ porg.dy=mid(porg.dy,-porg.stats.max_speed,porg.stats.max_speed)
+	normalize_move(porg)
 	set_nxny(porg)
 	
 	--collision with other organisms
@@ -452,8 +421,8 @@ function move_playerorg()
 				if (rchance(0.5)) then porg.dx=0	else	porg.dy=0	end
 			end
    if (porg.dx>=0.1 or porg.dy>=0.1) hit_org(porg,oorg)
-   printh("player at "..porg.x.."|"..porg.y.." colided with org at "..oorg.x.."|"..oorg.y,"microb_io_debug",false,true)
-   printh("player nxny "..porg.nx.."|"..porg.ny.." oorg nxny "..oorg.nx.."|"..oorg.ny,"microb_io_debug",false,true)
+   --printh("player at "..porg.x.."|"..porg.y.." colided with org at "..oorg.x.."|"..oorg.y,"microb_io_debug",false,true)
+   --printh("player nxny "..porg.nx.."|"..porg.ny.." oorg nxny "..oorg.nx.."|"..oorg.ny,"microb_io_debug",false,true)
   end
 	end
 
@@ -465,7 +434,7 @@ function move_playerorg()
   end
  end
 	
- --normalize_move(porg)
+ normalize_move(porg)
  porg.x+=porg.dx
  porg.y+=porg.dy
 	
@@ -492,7 +461,7 @@ function move_aiorg(org)
   	if (porg.x<org.x) org.dx-=org.stats.acc
   	if (porg.y>org.y) org.dy+=org.stats.acc
   	if (porg.y<org.y) org.dy-=org.stats.acc
-   if (org.ai.dasher and rchance(0.05)) test_dash(org)
+   if (org.ai.dasher and rchance(0.05)) dash_attack(org)
   else --move away from porg
    if (porg.x>org.x) org.dx-=org.stats.acc
    if (porg.x<org.x) org.dx+=org.stats.acc
@@ -669,6 +638,69 @@ function level_up()
  set_org_stats(porg)
 end
 
+
+function set_ai_params(org,ai_type,chaser,runner,max_speed,col,level,sz_lvl)
+ org.ai.ai_type=ai_type
+ org.ai.chaser=chaser
+ org.ai.runner=runner
+ org.stats.max_speed=max_speed
+ org.gfx.col=col
+ org.level=level
+ org.sz_lvl=sz_lvl
+end
+
+--enhance later
+--call every time org stats need to be recalculated
+--leveling up, getting new genes or mutations
+--if org is npc, ignore genes and mutations
+function set_org_stats(org)
+ --set base stats first
+ local upd_hlt,upd_atk,upd_def,upd_spe,upd_reg --base stats
+ local stat_mods={ --stat modifiers
+  ["max health"]=0,
+  ["attack"]=0,
+  ["defense"]=0,
+  ["max speed"]=0,
+  ["regeneration"]=0
+ }
+
+ upd_hlt=flr(10+(org.level*0.75))
+ upd_atk=flr(1.7+org.level/3)
+ upd_def=flr(0.8+org.level/3)
+ upd_spe=min(6,1.3+0.175*max(0,min(org.level-1,4))+0.06*max(0,org.level-5))
+ upd_reg=flr(((org.level/5)*0.2),0.1)
+ --=floor.math(((a2/5)*0,2);0,1)
+
+ stat_mods["max health"]=1
+ 
+ if (org.player) then
+  --mutation modifications
+  for mutation in all(plyr.pmutations) do
+   if (mutation.name=="fast flagella") stat_mods["max speed"]+=0.25
+   if (mutation.name=="hardened membrane") stat_mods["defense"]+=0.25
+   if (mutation.name=="cytotoxic membrane") stat_mods["attack"]+=0.25
+   if (mutation.name=="increased biomass density") stat_mods["max health"]+=0.25
+  end
+  --gene modifications
+  for gene in all(plyr.genes) do
+   stat_mods[gene.stat_increased]+=gene.num_increase
+   stat_mods[gene.stat_decreased]-=gene.num_decrease
+  end
+  upd_hlt*=(1+stat_mods["max health"])
+  upd_atk*=(1+stat_mods["attack"])
+  upd_def*=(1+stat_mods["defense"])
+  upd_spe*=(1+stat_mods["max speed"])
+  upd_reg*=(1+stat_mods["regeneration"])
+ end
+
+ org.stats.max_health=upd_hlt
+ org.stats.atk=upd_atk
+ org.stats.def=upd_def
+ org.stats.max_speed=upd_spe
+ org.stats.reg=upd_reg
+ org.ai.aware_r=map_range(org.sz_lvl,1,9,35,74,true)
+end
+
 --org: org that is hitting
 --oorg: org that is being hit
 function hit_org(org,oorg)
@@ -728,7 +760,6 @@ function draw_orgs()
 	for dorg in all(level_orgs) do
 		if (not dorg.dead) then 
    			draw_org(dorg)
-   			debug_dorgcolis(dorg)
   		end
 	end
 end
@@ -799,17 +830,44 @@ function equip_mutations()
 
 end
 
---switchs the selected ability
-function switch_ability()
+--cycles the selected ability
+function cycle_ability()
  
+ if (n_amutations>0) then
+  local rsg_mutations={}
+  for i=1,n_amutations do
+   local ni=i+1
+   if (ni>#plyr.amutations) ni=1
+   rsg_mutations[ni]=plyr.amutations[i]
+  end
+  plyr.amutations=rsg_mutations
+ end
+
 end
 
 --activates the selected ability
 function use_ability() 
-
+ if (n_amutations>0) then
+  local mname=plyr.amutations[n_amutations].name
+  if (plyr.amutations[n_amutations].c_cooldown>=plyr.amutations[n_amutations].cooldown) then
+   if (mname=="dash escape") dash_escape(porg)
+   plyr.amutations[n_amutations].c_cooldown=0
+  else
+   sfx(28)
+  end
+ end
 end
 
-function test_dash(org)
+function dash_attack(org)
+ local dash_endx=org.x+(org.dx*30)
+ local dash_endy=org.y+(org.dy*30)
+ dash_trail(org,level_fx_btm,org.x,org.y,dash_endx,dash_endy,1,org.gfx.c_table)
+ org.x=dash_endx
+ org.y=dash_endy
+ sfx(14)
+end
+
+function dash_escape(org)
  local dash_endx=org.x+(org.dx*30)
  local dash_endy=org.y+(org.dy*30)
  dash_trail(org,level_fx_btm,org.x,org.y,dash_endx,dash_endy,1,org.gfx.c_table)
@@ -835,11 +893,12 @@ function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,
  return ngene
 end
 
-function make_mutation(name,active,genes,lsx,lsy,ssx,ssy,c_table)
+function make_mutation(name,active,genes,cooldown,lsx,lsy,ssx,ssy,c_table)
  nmutation = {
   name=name,
   active=active, --boolean, if false, is passive
   genes=genes, --genes required to equip
+  c_cooldown=cooldown,cooldown=cooldown,
   lsx=lsx,lsy=lsy,ssx=ssx,ssy=ssy, --sprite coordinates, both big and small sprites
   c_table=c_table --color table
  }
@@ -962,9 +1021,19 @@ function draw_hud()
  sspr(38,0,13,67,0,26+hud_top)
  
  --bottom section
- sspr(41,112,61,16,41,112+hud_btm)
- sspr(101,101,27,27,101,101+hud_btm)
-	sspr(115,93,13,8,115,93+hud_top)
+	if (n_amutations>0) then --base corner slots if at least 1 active mutation
+  sspr(85,112,16,16,85,112+hud_btm)
+  sspr(101,101,27,27,101,101+hud_btm)
+  sspr(115,93,13,8,115,93+hud_top)
+  if (o_pressed) sspr(23,66,8,8,119,96)
+  if (n_amutations>2) then --extra slots if more than 2 active mutations
+   local sdx=85
+   for i=1,n_amutations-2 do
+    sdx-=11
+    sspr(83,24,13,13,sdx,115+hud_btm)
+   end
+  end
+ end
 
  --level up bar
  local lbmn,lbmx,lbty,lbby=33,95,3,5 --min x, max x, top y, bottom y
@@ -981,8 +1050,17 @@ function draw_hud()
  --proteins number
  print_outl(pad_number(plyr.c_nucleos,4,false),7,5,true,80,9+hud_top)
  
- --print_outl(porg.id,7,5,true,80,26+hud_top)
- print_outl("porg def: "..porg.stats.def,7,5,true,80,17+hud_top)
+ --active mutations
+ if (n_amutations>0) then
+  local msx,msy=plyr.amutations[n_amutations].lsx,plyr.amutations[n_amutations].lsy
+  sspr(109,0,19,19,106,106) --crystal
+  sspr(msx,msy,13,13,109,109) --icon
+  if (plyr.amutations[n_amutations].c_cooldown<plyr.amutations[n_amutations].cooldown) then
+   fillp(▒)
+   ovalfill(106,106,124,124,5)
+   fillp()
+  end
+ end
 end
 
 -->8
@@ -1038,6 +1116,7 @@ hud_fx={} --effects that go over the hud
 dither = split("0x0000.8,0x8000.8,0x8020.8,0xa020.8,0xa0a0.8,0xa4a0.8,0xa4a1.8,0xa5a1.8,0xa5a5.8,0xe5a5.8,0xe5b5.8,0xf5b5.8,0xf5f5.8,0xfdf5.8,0xfdf7.8,0xfff7.8,0xffff.8,0xffff.8",",")
 ffade_table=split("0,0,0,0,0,0,0,0,0,0,0,0,0,0,0/1,1,129,129,129,129,129,129,129,129,0,0,0,0,0/2,2,2,130,130,130,130,130,128,128,128,128,128,0,0/3,3,3,131,131,131,131,129,129,129,129,129,0,0,0/4,4,132,132,132,132,132,132,130,128,128,128,128,0,0/129,129,129,129,129,129,129,0,0,0,0,0,0,0,0/6,6,134,13,13,13,141,5,5,5,133,130,128,128,0/7,6,6,6,134,134,134,134,5,5,5,133,130,128,0/8,8,136,136,136,136,132,132,132,130,128,128,128,128,0/9,9,9,4,4,4,4,132,132,132,128,128,128,128,0/10,10,138,138,138,4,4,4,132,132,133,128,128,128,0/11,139,139,139,139,3,3,3,3,129,129,129,0,0,0/12,12,12,140,140,140,140,131,131,131,1,129,129,129,0/13,13,141,141,5,5,5,133,133,130,129,129,128,128,0/14,14,14,134,134,141,141,2,2,133,130,130,128,128,0/15,143,143,134,134,134,134,5,5,5,133,133,128,128,0","/")
 cam_trans_spd=0.07
+cam_trans_spdx=0.09
 cx_dif=0
 cy_dif=0
 trail_width = 8
@@ -1057,8 +1136,13 @@ function update_camera()
   cx_dif*=0.05
   cy_dif*=0.05
  else
-  cx_dif*=cam_trans_spd
-  cy_dif*=cam_trans_spd
+  if (get_org_cspeed(porg)>4) then
+   cx_dif*=cam_trans_spdx
+   cy_dif*=cam_trans_spdx
+  else
+   cx_dif*=cam_trans_spd
+   cy_dif*=cam_trans_spd
+  end
  end
 
  cam_x+=cx_dif
@@ -1362,15 +1446,15 @@ function rchance(percent)
 	return chance<=percent
 end
 
+--restrains move speed so that both axis combined don't exceed the maximum speed
 function normalize_move(org)
- local d_sum=abs(org.dx)+abs(org.dy)
- if (d_sum>org.stats.max_speed) then
-  local dx_perc=(abs(org.dx)/d_sum)*100
-  local dy_perc=(abs(org.dy)/d_sum)*100
-  local d_dif=d_sum-org.stats.max_speed
-  local nmax=org.stats.max_speed+(d_dif/2)
-  org.dx=(nmax*(dx_perc/100))*sign(org.dx)
-  org.dy=(nmax*(dy_perc/100))*sign(org.dy)
+ local dsum=abs(org.dx)+abs(org.dy)
+ if (dsum>org.stats.max_speed) then
+  local factor=org.stats.max_speed/dsum
+  local ndx=org.dx*factor
+  local ndy=org.dy*factor
+  org.dx=ndx
+  org.dy=ndy
  end
 end
 
@@ -1484,22 +1568,12 @@ function get_org_center(org)
  return cx,cy
 end
 
-function read_args(str)
- return unpack(split(str))
+function get_org_cspeed(org)
+ return org.dx+org.dy
 end
 
-function debug_dorgcolis(org)
- --print("dis: "..org.ddist,org.x,org.y,7)
- --print("rsum: "..org.drsum,org.x,org.y+7,7)
- --print("x:"..org.x.." y:"..org.y,org.x,org.y+14,7)
- local xx,yy=get_org_center(org)
- local sz=org.gfx.sz_nms[1]
- --if (org.sz_lvl%2==0) then
-  --sz-=1
- --end
- local ss=sz-1
- --circ(xx+1,yy+1,rr,11)
- --oval(org.x,org.y,org.x+ss,org.y+ss,11)
+function read_args(str)
+ return unpack(split(str))
 end
 
 -->8
@@ -1517,14 +1591,14 @@ __gfx__
 00e8888e0e89ab000000e822222222228e00ee6d66666666d0033337676da990288000000000000707fff47ffff4400000000000000002222228888888888882
 8e877228e0cdef00ee00e827e5555ee28e0000d666dddd66d00b3b376d6d00a0002000000000f07f47ff447ffff4400000aa0000000002222288888888888882
 0e877228e800000000e8e82ee555eee28e8e00666d6666d66d033337d57d00a9902800000000000407f4447fff4440000aa00000000002222288888888888882
-8e855558e00000000000e255ee55ee552e00e066d6dddd676d033337d57d0b0000b00000000000000044400f44440000aa000000000000222288888888888820
+8e855558e00000000000e255ee55ee552e00e066d6dddd676d033337d57d0a0000a00000000000000044400f44440000aa000000000000222288888888888820
 0e255552e800000000000e25555ee552e000e06d6dddddd676d31317d57d00b33b0000000000000000000000444000000aaa0000000000222888888888888820
 e0e2222e000000000e008e2255555522e800006d6dddddd676d33337d57d003bb300000000000000000000000000000000a00000000000022888888888888200
-008eeee0e000000000ee00ee222222ee00e0006d6dddddd676d13137d57d03b77b3b00000000000000000000000000000a000000000000002888888888882000
-0e0080800000000000000080eeeeee08000e006d6dddddd676d31317d57db3b77b30000000000000000000000000000000000000000000000228888888220000
+008eeee0e000000000ee00ee222222ee00e0006d6dddddd676d13137d57d03baab3a00000000000000000000000000000a000000000000002888888888882000
+0e0080800000000000000080eeeeee08000e006d6dddddd676d31317d57da3baab30000000000000000000000000000000000000000000000228888888220000
 00000e00e000000000000e0008008000e00e0066d6dddd676d013137d57d003bb300000000000000000000000000000000000000000000000002222222000000
 00e0800800000000000ee0000e00e000e0000066676666766d000007676d00b33b00000000000000000000000000000000000000000000000000000000000000
-0080eeee08e000000000000ee00e000e000000d666777766d0000000ddd00b0000b0000000000000000000000000000000000000000000000000888800000000
+0080eeee08e000000000000ee00e000e000000d666777766d0000000ddd00a0000a0000000000000000000000000000000000000000000000000888800000000
 e00e8888e000000000000000000e00000000006d66666666d0000000000000000000000000000000000000000000000000000000000000000008888880000000
 08e877228e800000000000000e000000000000d666dddd66d0000000000000000000000000000000000000000000000000000000000000000088888888000000
 00e877e28e0e0000000000000e00ee00000000666d6666d66d000000000000000000000000000000000000000000000000000000000000000088822888000000
@@ -1570,14 +1644,14 @@ e00e855e5558e00000ee00e8222277228e000066676666766d000000000000000000000000000000
 000e000eeee000ee000000000800008000e00076676666766d0000000000000000000000000000000000000001ccc1c1c1ccc10a0a00a00a0a0009aa009aaa00
 00008ee8888ee800000000000e0000e00000000766777766d000000000000000000000000000000000000000001ccc111ccc1000a00a7a00a000009aa009aaa0
 0000e88222288e0000000000e0000e0000000000dd6666dd0000000000000000000000000000000000000000001c1117111c10aaa0a707a0aaa00009aa009aaa
-e000e8772e228e00000999000aaaa0000000000000dddd000000000000000000000000000000000000000000001ccc111ccc1000900979009000009aa009aaa0
-0e8e827722e228e8ee959590aaaaaa00000000000000000000000000000000000000000000000000000000000001c1c1c1c1000909009009090009aa009aaa00
-000e8222222228e00099599aa5555aa0000000000000000000000000000000000000000000000000000000000001ccc1ccc100000990009900009aa0009aa000
-000e85e555ee58e00045954aa5aa5aa00000000000000000000000000000000000000000000000000000000000001ccccc100000900999009000000009aa0000
-ee8e25ee55ee52e8e004440995995990000000000000000000000000000000000000000000000000000000000000011c1100000900909090090000009aa00000
-0000e25e55552e000e00000995555990000000000007000000000000000000000000000000000000000000000000000100000000000090000000000000000000
-0000e22555522e00000000009999990000007777777600000000000000000000000000000000000000000000090009000000000000000a0000000000ccc00000
-00008ee2222ee80000000000099990000077666666660000000000000000000000000000000000000000000009aa09aa00000000a0000a0000000cc00000cc00
+e000e8772e228e0000044400099990000000000000dddd000000000000000000000000000000000000000000001ccc111ccc1000900979009000009aa009aaa0
+0e8e827722e228e8ee45454099999900000000000000000000000000000000000000000000000000000000000001c1c1c1c1000909009009090009aa009aaa00
+000e8222222228e00044544995555990000000000000000000000000000000000000000000000000000000000001ccc1ccc100000990009900009aa0009aa000
+000e85e555ee58e000254529959959900000000000000000000000000000000000000000000000000000000000001ccccc100000900999009000000009aa0000
+ee8e25ee55ee52e8e002220445445440000000000000000000000000000000000000000000000000000000000000011c1100000900909090090000009aa00000
+0000e25e55552e000e00000445555440000000000007000000000000000000000000000000000000000000000000000100000000000090000000000000000000
+0000e22555522e00000000004444440000007777777600000000000000000000000000000000000000000000090009000000000000000a0000000000ccc00000
+00008ee2222ee80000000000044440000077666666660000000000000000000000000000000000000000000009aa09aa00000000a0000a0000000cc00000cc00
 00ee000eeee000e000000000000000077766dddd66660000000000000000000000000000000000000000000000090009000000000a00a0000a00c000111000c0
 00000008008000e00000000000000006666d6666d6dd000000000000000000000000000000000000000000000009aa09aa0000000a09990aa000c010000010c0
 0000000e00e00000000000000000000666d6dddd6766000000000000000000000000000000000000000000000900090009000000009aaa9000000000ccc00000
@@ -1600,14 +1674,14 @@ d66766d00000000000d6676666363636d55555555555555555555555555555555555555555555555
 676d0077000000000000076d66677766666666666666666666666666dddddddddd666666776776666666666666666666666666666d0000000000000077777700
 76d000700000000000000076d67fff46666666666666666666666d6d555555555576d66788daad666666666666666666666dddddd00000000000007766666677
 76d000000000000000000076d67fff466666666666666666666666dd5555555555766d6788daad66666666666666666666d0000000000000000007666dddd666
-76d007000000000000000076d67fff4666666666666666666666dddd55555555557ddd66dd6dd66666666666666666666d000000000000000000076dd6666dd6
-76d000000000000000000076d66444676666666666666666666666dd5555555555766d67ccd6666666666666666666666d000000000000000000766d666666d6
-76d000000000000000000076d666667f466666666666666666666d6d555555555576d667ccd6666666666666666666666d00000000000000000076d666666667
-76d000000000000000000076d66666646666666666666666666666667777777777666666dd66666666666666666666666d00000000000000000076d666666667
-76d000000000000000000076d66666666666666666666666666666666666666666666666666666666666666666666666d000000000000000000766d666666667
-676d0000000000000000076d66dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd0000000000000007777666d666666667
-676d0000000000000000076d6d000000000000000000000000000000000000000000000000000000000000000000000000000000000007766666666d66666676
-6676d00000000000000076d66d000000000000000000000000000000000000000000000000000000000000000000000000000000000776667777777dd6666776
+76d007000000000000000076d67fff4666666666666666666666dddd55555555557ddd66dd6dd66666666666666666666d000000000000000000076ddaaaadd6
+76d000000000000000000076d66444676666666666666666666666dd5555555555766d67ccd6666666666666666666666d000000000000000000766daaaaaad6
+76d000000000000000000076d666667f466666666666666666666d6d555555555576d667ccd6666666666666666666666d00000000000000000076daa1111aa7
+76d000000000000000000076d66666646666666666666666666666667777777777666666dd66666666666666666666666d00000000000000000076daa1aa1aa7
+76d000000000000000000076d66666666666666666666666666666666666666666666666666666666666666666666666d000000000000000000766d995995997
+676d0000000000000000076d66dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd0000000000000007777666d995555997
+676d0000000000000000076d6d000000000000000000000000000000000000000000000000000000000000000000000000000000000007766666666d99999976
+6676d00000000000000076d66d000000000000000000000000000000000000000000000000000000000000000000000000000000000776667777777dd9999776
 66766d0000000000000766d6d0000000000000000000000000000000000000000000000000000000000000000000000000000000007666776666666777777666
 d66766700000000000766d66d000000000000000000000000000000000000000000000000000000000000000000000000000000007667766ddddddd667766666
 6d667667700000007766d66d00000000000000000000000000000000000000000000000000000000000000000000000000000000766766dd6666666dd66d6666
@@ -1661,6 +1735,7 @@ a90e000003335073050f3350c305033351130503335113050f3350e305043351a3050f335173050f
 180e002008502085020352208502055020750208532085020a502055020b532045020c502275020d542225020e502225020e542225020e542235020f5421a5021155213552145521755219562005021756200502
 090e002008505085051456508505085050750508505085051756505505085050450519565275051b56522505085052250514565225052350523505195051a5051756500505005050050519565005051756500505
 00020000070200d02011020120200d0200d0201b0202503019030190301703013030100302e030230301a03016040160402e040270401f040180401a040230402304025040290402b0402c0502e0502e0302e020
+00010000081500715006150041500215001150011500315004150071500a1500b1500c1500d1500d1500a15003150021500010000100001000010000100001000010000100001000010000100001000010000100
 __music__
 01 52531455
 01 12531455
