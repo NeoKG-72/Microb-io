@@ -1,7 +1,7 @@
 pico-8 cartridge // http://www.pico-8.com
 version 43
 __lua__
---microb-io
+--microb.io
 --by neo_kg
 
 function _init()
@@ -11,7 +11,6 @@ function _init()
  org_spawn_t=0.5 --timer to spawn new organisms
  max_matter=22 --max qty of org. matter
  mat_spawn_t=0.5 --timer to spawn new org. matter
- max_aiorg_s=2 --max speed of ai organisms
  max_pickups=2 --max qty of pickups
  pickup_spawn_t=10 --timer to spawn new pickups
 
@@ -47,14 +46,13 @@ function _init()
  --cam_x=120
  --cam_y=-600
  cam_x=129
- cam_y=129
- cam_out=false
+ cam_y=-300
 
  --matter goals
  matter_goal=50
  lvlup_goal=100
- prev_lgoal,lmeter_btm,lmeter_cur=0,0,0
- prev_mgoal,mmeter_btm,mmeter_cur=0,0,0
+ prev_lgoal,lmeter_cur=0,0,0
+ prev_mgoal,mmeter_cur=0,0,0
  heal_p_goal=0.25 --in percentage
 
  level_orgs={}
@@ -213,7 +211,7 @@ function game_draw()
 
  update_camera_n()
 
- fillp(▒)
+ fillp(0xd7eb.8)
  rect(up_crnr,up_crnr,lo_crnr,lo_crnr,10)
  fillp()
 
@@ -549,15 +547,11 @@ function check_coli_orgs(org,nx,ny,oorg)
  return ((cir_cir_colis(org.nx+org_c,org.ny+org_c,org_c,oorg.nx+oorg_c,oorg.ny+oorg_c,oorg_c,30)) and oorg!=org)
 end
 
---globally checks all org-org collisions
+--checks every possible pairs between the elements of the org list
 function check_all_org_colis()
- local orgs_a=level_orgs
- local orgs_b=level_orgs
-
- --sucessfully checks every possible pairs between the elements of the original list
- for i=1,#orgs_a do
-  ni=i+1
-  for ni=i+1,((#orgs_a-i)+ni) do
+ for i=1,#level_orgs do
+  local ni=i+1
+  for ni=i+1,((#level_orgs-i)+ni) do
    --check_coli_orgs()
    print("a:"..i..", b:"..ni)
   end
@@ -745,7 +739,6 @@ end
 
 --regenerate health
 function regen_org(org,percent)
- local max_health=10*org.level
  org.health=mid(0,org.health*(1+percent),org.stats.max_health)
 end
 
@@ -1179,24 +1172,14 @@ end
 -->8
 --animation functions
 
---non flip animations
+--animations
 function make_anim(sx,sy,sw,sh,stx,frames,timing,flp)
  local nanim={
   sx=sx,sy=sy,sw=sw,sh=sh, --position and size of the frame
-  frames=frames,timing=timing,
-  flp=false,flpd=false,
-  stx=stx, --coords of the first frame
+  frames=flp and 1 or frames,timing=timing,
+  flp=flp,flpd=false,
+  stx=flp and sx or stx, --coords of the first frame
   f_prog=0 --frame progress
- }
- return nanim
-end
-
---flip animations
-function make_flp_anim(sx,sy,sw,sh,timing)
- local nanim={
-  flp=true,flpd=false, --frame
-  sx=sx,sy=sy,sw=sw,sh=sh, --position and size of the frame
-  frames=1,timing=timing,stx=sx,f_prog=0 --frame progress
  }
  return nanim
 end
@@ -1204,7 +1187,7 @@ end
 --call when need to change org sprites because of change in size level
 function set_org_anim_sprites(org)
  set_size_sprites(org)
- org.anim=make_flp_anim(org.gfx.sz_nms[2],org.gfx.sz_nms[3],org.gfx.sz_nms[1],org.gfx.sz_nms[1],0.15)
+ org.anim=make_anim(org.gfx.sz_nms[2],org.gfx.sz_nms[3],org.gfx.sz_nms[1],org.gfx.sz_nms[1],0,1,0.15,true)
 end
 
 --updates animation progress
@@ -1213,7 +1196,7 @@ function upd_anim(anim)
  if (anim.f_prog>=1) then --advance frame when progress completes
   if (anim.flp) then --if flip animation just return to start frame and flip
    anim.sx=anim.stx
-   if (anim.flpd) then anim.flpd=false else anim.flpd=true end
+   anim.flpd = not anim.flpd
   else
    anim.sx+=anim.sw
   end
@@ -1233,7 +1216,6 @@ ncam_x=0
 ncam_y=0
 camx_spd=0
 camy_spd=0
-trail_width = 8
 trail_amount = 0.5
 org_c_ofstx,org_c_ofsty=-62,-62 --offset from center of porg
 
@@ -1432,6 +1414,7 @@ function spawn_trail(org)
 end
 
 --dash trail effect
+--remove c_table argument later!
 function dash_trail(org,fx_table,norm_dx,norm_dy,max_dist,sz,c_table)
  for i=1,4 do
   local t_spr_x=org.x+(((norm_dx*max_dist)/4)*i)+(4-i)
@@ -1460,10 +1443,6 @@ function explosion(fx_table,x,y,r,oval,fill,c_table,num,die)
    c_table --color table
   )
  end
-end
-
-function txt_popup(txt,x,y,txt_col,outl_col)
- 
 end
 
 --draws outline of sprite
@@ -1499,8 +1478,8 @@ end
 
 --prints a text vertically
 function print_vert(txt,col,x,y,outl,outl_col)
- local outl=outl or false
- local outl_col=outl_col or col
+ outl=outl or false
+ outl_col=outl_col or col
  for i=1,#txt do
   local py=y+6*(i-1)
   if (outl) then
@@ -1615,15 +1594,6 @@ end
 -->8
 
 --auxiliar functions
-
-function sign(num)
- if (num>=0) then
-  return 1
- else
-  return -1
- end
-end
-
 function rndb_f(low,high)
 	return flr(rnd(high-low+1)+low)
 end
@@ -1665,6 +1635,7 @@ function fix_move_bounds(org)
 end
 
 --returns distance between two points
+--change: find places to use!
 function distance(xa,ya,xb,yb)
  local dx = xb-xa
  local dy = yb-ya
@@ -1687,14 +1658,6 @@ function rect_circ_colis(rect_x,rect_y,rect_w,rect_h,cir_x,cir_y,cir_r,max_dist)
  local dx,dy = abs(cir_x-mx),abs(cir_y-my)
  if (dx>max_dist or dy>max_dist) return false
  return (abs((abs(dx*dx)+abs(dy*dy)))) <= cir_r*cir_r
-end
-
-function table_clone(table)
-	local ctable={}
-	
-	for key,value in pairs(table) do ctable[key]=value end
-	
-	return ctable
 end
 
 --generate a random alfanumerical id with the specified length
