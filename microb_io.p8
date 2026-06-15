@@ -26,8 +26,6 @@ function _init()
  dmg_f_cdwn=5
  dmg_cdwn=15
 
- --org_acc=0.4
- --aorg_acc=0.4
  org_fric=0.85
 
  --player data at game start
@@ -46,8 +44,10 @@ function _init()
  n_amutations=0
 
  --camera position
- cam_x=120
- cam_y=-600
+ --cam_x=120
+ --cam_y=-600
+ cam_x=129
+ cam_y=129
  cam_out=false
 
  --matter goals
@@ -155,20 +155,17 @@ function game_init()
 
 	create_playerorg()
 
- add(plyr.amutations,
-  {name="intangibility",lsx=89,lsy=46,ssx=86,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
- )
- add(plyr.amutations,
-  {name="cloak",lsx=102,lsy=46,ssx=104,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
- )
- -- add(plyr.amutations,
- --  {name="dash attack",lsx=115,lsy=46,ssx=122,ssy=40,c_cooldown=5,cooldown=5,c_table={8,2}}
- -- )
- add(plyr.amutations,
-  {name="dash escape",lsx=115,lsy=59,ssx=116,ssy=40,c_cooldown=5,cooldown=5,c_table={12,1}}
- )
-
 	sfx(17) --placeholder level music
+ level_tune = true
+
+ menuitem(1,"level tune: on", --option to toggle background level tune
+  function()
+   level_tune = not level_tune
+   if (level_tune) then sfx(17) else sfx(17,-2) end
+   menuitem(nil,"level tune: "..(level_tune and "on" or "off"))
+   return true
+  end
+ )
 end
 
 function game_update()
@@ -214,7 +211,7 @@ function game_draw()
  camera()
  game_background()
 
- update_camera()
+ update_camera_n()
 
  fillp(▒)
  rect(up_crnr,up_crnr,lo_crnr,lo_crnr,10)
@@ -231,8 +228,6 @@ function game_draw()
  if (not porg.dead) draw_hud()
  draw_fx(hud_fx)
 
- --print("score: "..plyr.score,27,18,8)
- if (used_mut_textc<45) print_outl(used_mut_text,7,1,true,4,119)
 
  if (porg.dead) death_draw()
 end
@@ -247,76 +242,42 @@ end
 function make_org(x,y,l,player)
 	local norg = {
 		x=x,y=y,dx=0,dy=0,nx=x,ny=y, --position
-		sz_lvl=1, --dimensions
 		level=l or 1, --organism level
-		health=10*l,
 		matter=0,
 		player=player,
-		dead=false, --ai parameters
+		dead=false,
 		dmg_cdwn=dmg_cdwn,
   dmg_f_cdwn=dmg_f_cdwn,
+  flash_f_cdwn=dmg_f_cdwn,
 		bnc_cdwn=15,
-		stats={
-			max_health=l*10,
-			max_speed=2,
-			acc=0.2,
-			atk=5,
-			def=3,
-			reg=0
-		},
   gfx={ --stores data for visuals and effects
 			col=1, --[1]:red, [2]:blue, [3]:yellow, [4]:green
-			c_table={14,8,2,5}, --default color table is red,
-			corex=38,corey=0, --coords to draw org center
+			c_table={14,8,2,5}, --default color table is red
 			sz_nms={} --contains coords of sprites from size level
   },
   ai={ --stores data needed for org ai and behavior
-			ai_type=0,
-			chaser=false,
-			runner=false,
-			attacking=false, --org automatically gets into attack mode if within a certain distance of target
-			chase_target=0, --id of the followed org
-			aware_r=35, --radius of awareness
+   ai_type=0, --[0]:no ai, [1]:passive ai, [2]:neutral ai, [3];agressive ai
+   chaser=false, --chases player
+   runner=false, --runs away from player
+   attacking=false, --org automatically gets into attack mode if within a certain distance of target
+   chase_target=0, --id of the followed org
+   aware_r=35, --radius of awareness
    dasher=false --can use dash ability
   },
-  id=random_id(6),
+  id=random_id(6)
 	}
- set_org_anim_sprites(norg)
-
- norg.ddist=0
- norg.drsum=0
 	
 	return norg
 end
 
 --ai org creation
 function create_aiorg()
-	local hchance = flr(rnd()*10)
-	local vchance = flr(rnd()*10)
 	local spawnx=0
 	local spawny=0
 	
-	--random start location on the
-	--edges of the map
-	--change later to use the entire map
- --
  --implement later to spawn anywhere within the map except inside the player's view
-	if (hchance>5) then
-		spawnx=lo_crnr
-		spawny=rndb_f(up_crnr,lo_crnr)
-	elseif (hchance<5) then
-		spawnx=up_crnr
-		spawny=rndb_f(up_crnr,lo_crnr)
-	else
-		spawnx=rndb_f(up_crnr,lo_crnr)
-		if (vchance>5) then
-			spawny=lo_crnr
-		elseif (vchance<=5) then
-			spawny=up_crnr
-		end
-	end
-   	spawnx=rndb_f(up_crnr+1,lo_crnr-7)
-   	spawny=rndb_f(up_crnr+1,lo_crnr-7)
+ spawnx=rndb_f(up_crnr+1,lo_crnr-7)
+ spawny=rndb_f(up_crnr+1,lo_crnr-7)
 	
 	local norg = make_org(spawnx,spawny,1,false)
 	
@@ -330,31 +291,16 @@ function create_aiorg()
  --maybe turn these into functions later to save tokens
  if (rchance(0.3)) then
   --passive ai
-  norg.ai.ai_type=1
-  norg.ai.chaser=false
-  norg.ai.runner=rchance(0.7)
-  norg.stats.max_speed=rndb(0.3,max_aiorg_s)
-  norg.gfx.col=2
-  norg.level=rndb_f(1,7)
-  norg.sz_lvl=norg.level
+  set_ai_params(norg,1,false,rchance(.7),2,rndb_f(1,7))
  elseif (rchance(0.3)) then
   --agressive ai
-  norg.ai.ai_type=3
-  norg.ai.chaser=true
-  --norg.ai.dasher=true
-  norg.ai.runner=rchance(0.3)
-  norg.stats.max_speed=rndb(0.05,1.7)
-  norg.gfx.col=3
-  norg.level=rndb_f(1,7)
-  norg.sz_lvl=norg.level
+  set_ai_params(norg,3,true,rchance(.3),3,rndb_f(1,7))
  else
   --neutral ai
-  norg.level=rndb_f(1,9)
-  set_ai_params(norg,2,false,rchance(0.5),rndb(0.3,max_aiorg_s),4,norg.level,norg.level)
+  set_ai_params(norg,2,false,rchance(0.5),4,rndb_f(1,9))
  end
- norg.health=norg.level*10
+
  set_org_anim_sprites(norg)
- norg.gfx.c_table=get_clr_tbl(norg.gfx.col)
 
 	set_org_stats(norg)
  norg.health=norg.stats.max_health
@@ -364,13 +310,29 @@ end
 
 function create_playerorg()
 	porg = make_org(188,188,1,true)
- porg.gfx.col=1
- porg.gfx.c_table=get_clr_tbl(1)
+ set_ai_params(porg,0,false,false,1,1)
  set_org_stats(porg)
- --porg.stats.max_speed=5
+ set_org_anim_sprites(porg)
  porg.health=porg.stats.max_health
  porg.intangible=false
  porg.cloaked=false
+
+ add(plyr.amutations,
+  {name="intangible",lsx=89,lsy=46,ssx=86,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
+ )
+ add(plyr.amutations,
+  {name="cloak",lsx=102,lsy=46,ssx=104,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
+ )
+ add(plyr.amutations,
+  {name="dash attack",lsx=115,lsy=46,ssx=122,ssy=40,c_cooldown=5,cooldown=5,c_table={8,2}}
+ )
+ add(plyr.amutations,
+  {name="spore burst",lsx=102,lsy=59,ssx=98,ssy=40,c_cooldown=20,cooldown=20,c_table={8,2}}
+ )
+ add(plyr.amutations,
+  {name="dash escape",lsx=115,lsy=59,ssx=116,ssy=40,c_cooldown=5,cooldown=5,c_table={12,1}}
+ )
+
 	add(level_orgs,porg)
 end
 
@@ -394,7 +356,7 @@ function upd_orgs()
       if (mutation.c_cooldown<mutation.cooldown) then
        mutation.c_cooldown+=1
        if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
-        if (mutation.name=="intangibility") intangibility(false)
+        if (mutation.name=="intangible") intangible(false)
         if (mutation.name=="cloak") cloak(false)
        end
       end
@@ -403,11 +365,10 @@ function upd_orgs()
 
     --collision with level pickups
     for cpickup in all(level_pickups) do
-     local cx,cy=get_org_center(porg)
-     if (rect_circ_colis(cpickup.x,cpickup.y,7,7,cx,cy,(porg.gfx.sz_nms[1])/2) and not porg.intangible) then
-      get_pickup(cpickup)
-     end
+     if (check_coli_pickup(cpickup)) get_pickup(cpickup)
     end
+
+    porg.flash_f_cdwn = mid(dmg_f_cdwn,porg.flash_f_cdwn+1)
 
 			else
 				move_aiorg(uorg)
@@ -416,18 +377,11 @@ function upd_orgs()
 			
 			--collision with matter
 			for matter in all(level_matter) do
-				if (not(uorg==porg and porg.intangible)) then
-     if (cir_cir_colis(uorg.x+((uorg.gfx.sz_nms[1])/2),uorg.y+((uorg.gfx.sz_nms[1])/2),flr((uorg.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size)) then
- 					eat_matter(uorg,matter)
- 				end
-    end
+				if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
 			end
-			if (uorg.dmg_cdwn<45) then uorg.dmg_cdwn+=1 else uorg.dmg_cdwn=45 end
-		 if (uorg.dmg_f_cdwn<dmg_f_cdwn) then uorg.dmg_f_cdwn+=1 else uorg.dmg_f_cdwn=dmg_f_cdwn end
-  else	
-   if (uorg==porg and porg.dead) then
 
-   end
+   uorg.dmg_cdwn = min(45,uorg.dmg_cdwn+1)
+   uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
 		end
 	end
 end
@@ -457,7 +411,8 @@ function move_playerorg()
  
  porg.dx*=org_fric
  porg.dy*=org_fric
- local inc=porg.stats.max_speed*porg.stats.acc
+ local stats=porg.stats
+ local inc=stats.max_speed*stats.acc
 
  --movement input
  if (btn(⬅️)) porg.dx-=inc
@@ -465,10 +420,9 @@ function move_playerorg()
  if (btn(⬆️)) porg.dy-=inc
  if (btn(⬇️)) porg.dy+=inc
 	
- porg.dx=mid(porg.dx,-porg.stats.max_speed,porg.stats.max_speed)
- porg.dy=mid(porg.dy,-porg.stats.max_speed,porg.stats.max_speed)
-	normalize_move(porg)
-	set_nxny(porg)
+ porg.dx=mid(porg.dx,-stats.max_speed,stats.max_speed)
+ porg.dy=mid(porg.dy,-stats.max_speed,stats.max_speed)
+	upd_dxdy(porg)
 	
 	--collision with other organisms
 	for oorg in all(level_orgs) do
@@ -476,9 +430,7 @@ function move_playerorg()
 			if (rchance(0.80)) then
 				if (rchance(0.5)) then porg.dx=0	else	porg.dy=0	end
 			end
-   if (porg.dx>=0.1 or porg.dy>=0.1) hit_org(porg,oorg)
-   --printh("player at "..porg.x.."|"..porg.y.." colided with org at "..oorg.x.."|"..oorg.y,"microb_io_debug",false,true)
-   --printh("player nxny "..porg.nx.."|"..porg.ny.." oorg nxny "..oorg.nx.."|"..oorg.ny,"microb_io_debug",false,true)
+   if (porg.dx>=0.05 or porg.dy>=0.05) hit_org(porg,oorg)
   end
 	end
 	
@@ -496,82 +448,54 @@ end
 
 --ai org movement
 function move_aiorg(org)
+ local stats=org.stats
  org.dx*=org_fric
  org.dy*=org_fric
 
- --get direction to move
- --optmise later
- -- if ((org.ai.chaser and org.level>=porg.level and rchance(0.75) and sees_porg(org)) or (org.ai.runner and porg.level>org.level and rchance(0.75) and sees_porg(org))) then
- -- 	if (porg.x==org.x) org.dx+=0
- --  if (porg.y==org.y) org.dy+=0
- --  if ((not oorg_strngr(org)) and (not low_health(org))) then --move towards porg
- --   if (porg.x>org.x) org.dx+=org.stats.acc
- --  	if (porg.x<org.x) org.dx-=org.stats.acc
- --  	if (porg.y>org.y) org.dy+=org.stats.acc
- --  	if (porg.y<org.y) org.dy-=org.stats.acc
- --   if (org.ai.dasher and rchance(0.05)) dash_attack(org)
- --  else --move away from porg
- --   if (porg.x>org.x) org.dx-=org.stats.acc
- --   if (porg.x<org.x) org.dx+=org.stats.acc
- --   if (porg.y>org.y) org.dy-=org.stats.acc
- --   if (porg.y<org.y) org.dy+=org.stats.acc
- --  end
- -- else --move randomly
- --  org.dx+=rndb(-org.stats.acc,org.stats.acc)
- --  org.dy+=rndb(-org.stats.acc,org.stats.acc)
- -- end
-
+ --if should move with intent or randomly
  local active = 
- (org.ai.chaser and org.level>=porg.level)
- or
- (org.ai.runner and porg.level>org.level)
-
+  (org.ai.chaser and org.level>=porg.level)
+  or
+  (org.ai.runner and porg.level>org.level)
 
  if active and sees_porg(org) and rchance(.75) then
-  local d=(oorg_strngr(org) or low_health(org)) and -1 or 1
-  org.dx+=sgn(porg.x-org.x)*org.stats.acc*d
-  org.dy+=sgn(porg.y-org.y)*org.stats.acc*d
+  local dire=(oorg_strngr(org) or low_health(org)) and -1 or 1
+  local at=atan2(porg.y-org.y,porg.x-org.x)
 
-  if org.ai.dasher and rchance(.05) then
-   dash_attack(org)
-  end
+  at+=rnd(.15)-.075
+
+  org.dx+=sin(at)*stats.acc*dire
+  org.dy+=cos(at)*stats.acc*dire
+
+  if (org.ai.dasher and rchance(.05)) dash_attack(org)
+
  else
-  org.dx+=rndb(-org.stats.acc,org.stats.acc)
-  org.dy+=rndb(-org.stats.acc,org.stats.acc)
+  org.dx+=rndb(-stats.acc,stats.acc)
+  org.dy+=rndb(-stats.acc,stats.acc)
  end
 
  --constrain movement speed
- org.dx=mid(-org.stats.max_speed,org.dx,org.stats.max_speed)
- org.dy=mid(-org.stats.max_speed,org.dy,org.stats.max_speed)
- normalize_move(org)
-	set_nxny(org)
+ org.dx=mid(-stats.max_speed,org.dx,stats.max_speed)
+ org.dy=mid(-stats.max_speed,org.dy,stats.max_speed)
+ upd_dxdy(org)
 	
  --org collisions
 	for oorg in all(level_orgs) do
   if (check_coli_orgs(org,org.nx,org.ny,oorg)) then
-   if (oorg.player) then
-    
-   else
-    --org.ddist=0
-    --org.drsum=0
-   end
    if rchance(0.3) then
     if rchance(0.5) then
      org.dx=-org.dx
-     normalize_move(org)
-     set_nxny(org)
+     upd_dxdy(org)
      if (check_coli_orgs(org,org.nx,org.ny,oorg)) dn_flipreset(org)
     else
      org.dy=-org.dy
-     normalize_move(org)
-     set_nxny(org)
+     upd_dxdy(org)
      if (check_coli_orgs(org,org.nx,org.ny,oorg)) dn_flipreset(org)
     end
    else
     --org.dx,org.dy=0,0
     org.dx,org.dy=org.dx*-1,org.dy*-1
-    normalize_move(org)
-    set_nxny(org)
+    upd_dxdy(org)
    end
    --change later to check
    --difference of level and
@@ -606,14 +530,14 @@ function oorg_strngr(org)
 end
 
 function low_health(org)
- return ((org.health/org.stats.max_health)<=0.2)
+ return ((org.health/org.stats.max_health)<=0.3)
 end
 
 --checks if porg is within awareness radius
 function sees_porg(org)
  local porgcx,porgcy=get_org_center(porg)
  local orgcx,orgcy=get_org_center(org)
- return (cir_cir_colis(orgcx,orgcy,org.ai.aware_r,porgcx,porgcy,porgcy-porg.y) and (not porg.dead) and (not porg.cloaked))
+ return (cir_cir_colis(orgcx,orgcy,org.ai.aware_r,porgcx,porgcy,porgcy-porg.y,74) and (not porg.dead) and (not porg.cloaked))
 end
 
 --check collision between first org and second org, in the direction first org wants do go (chage later!)
@@ -622,8 +546,7 @@ function check_coli_orgs(org,nx,ny,oorg)
  if ((org==porg or oorg==porg) and porg.intangible) return false
  local org_c=((org.gfx.sz_nms[1])/2)
  local oorg_c=((oorg.gfx.sz_nms[1])/2)
- local result = ((cir_cir_colis(org.nx+org_c,org.ny+org_c,org_c,oorg.nx+oorg_c,oorg.ny+oorg_c,oorg_c)) and oorg!=org)
- return result
+ return ((cir_cir_colis(org.nx+org_c,org.ny+org_c,org_c,oorg.nx+oorg_c,oorg.ny+oorg_c,oorg_c,30)) and oorg!=org)
 end
 
 --globally checks all org-org collisions
@@ -641,6 +564,15 @@ function check_all_org_colis()
  end
 end
 
+--check collision between org and matter
+function check_coli_mat(org,matter)
+ if (org==porg and porg.intangible) then
+  return false
+ else
+  return (cir_cir_colis(org.x+((org.gfx.sz_nms[1])/2),org.y+((org.gfx.sz_nms[1])/2),flr((org.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size,20))
+ end 
+end
+
 --globally checks all org-matter collisions
 function check_all_mat_colis()
  local orgs_l=level_orgs
@@ -649,6 +581,16 @@ function check_all_mat_colis()
  --delete matter from evalued list when collision detected
 end
 --broadcast collision events to orgs
+
+--check collision between player org and pickup
+function check_coli_pickup(pickup)
+ if (porg.intangible) then
+  return false
+ else
+  local cx,cy=get_org_center(porg)
+  return (rect_circ_colis(pickup.x,pickup.y,7,7,cx,cy,(porg.gfx.sz_nms[1])/2,20))
+ end
+end
 
 --consume matter upon collision
 function eat_matter(org,matter)
@@ -662,7 +604,7 @@ function eat_matter(org,matter)
 	else
 		sfx(10) --ai eat sfx
 	end
- explosion(level_fx_btm,matter.x,matter.y,1,true,{15},3,15)
+ explosion(level_fx_btm,matter.x,matter.y,1,false,true,{15},3,15)
 	del(level_matter,matter)
 end
 
@@ -686,34 +628,40 @@ function level_up()
  lmeter_cur=plyr.score-prev_lgoal
  plyr.level+=1
  porg.level+=1
+ 
+ porg.flash_f_cdwn=0
+ local cx,cy=get_org_center(porg)
+ explosion(level_fx_top,cx,cy,(porg.gfx.sz_nms[1]/2)-3,false,false,{10,11,8,12},8,20)
+ add_sprfx(level_fx_top,cx-18,cy-15,read_args("30,0,-.2,0,68,25,39,5,1"))
+
  if (porg.level%9==0) then
   porg.sz_lvl=9
   porg.x-=1
   porg.y-=1
- --elseif (porg.level%9==1) then
-  --porg.x+=8
-  --porg.y+=8
-  --porg.sz_lvl=1
+ elseif (porg.level%9==1) then
+  porg.x+=8
+  porg.y+=8
+  porg.sz_lvl=1
  else
   porg.sz_lvl=porg.level%9
   porg.x-=1
   porg.y-=1
  end
  sfx(32) --level up
- local cx,cy=get_org_center(porg)
- explosion(level_fx_top,cx,cy,porg.gfx.sz_nms[1]/2,false,{10,11,8,12},8,20)
+
  set_org_anim_sprites(porg)
  set_org_stats(porg)
 end
 
-function set_ai_params(org,ai_type,chaser,runner,max_speed,col,level,sz_lvl)
+function set_ai_params(org,ai_type,chaser,runner,col,level)
  org.ai.ai_type=ai_type
  org.ai.chaser=chaser
  org.ai.runner=runner
- org.stats.max_speed=max_speed
  org.gfx.col=col
+ org.gfx.c_table=get_clr_tbl(col)
  org.level=level
- org.sz_lvl=sz_lvl
+ org.sz_lvl=level --change this later!
+ org.ai.aware_r=map_range(level,1,9,35,74,true) --this stat scales with size
 end
 
 --enhance later
@@ -722,58 +670,65 @@ end
 --if org is npc, ignore genes and mutations
 function set_org_stats(org)
  --set base stats first
- local upd_hlt,upd_atk,upd_def,upd_spe,upd_reg --base stats
- local stat_mods={ --stat modifiers
-  ["max health"]=0,
-  ["attack"]=0,
-  ["defense"]=0,
-  ["max speed"]=0,
-  ["regeneration"]=0
- }
+ local stats={}
+ --local upd_hlt,upd_atk,upd_def,upd_spe,upd_reg --base stats
 
- upd_hlt=flr(10+(org.level*0.75))
- upd_atk=flr(1.7+org.level/3)
- upd_def=flr(0.8+org.level/3)
- upd_spe=min(6,2+(org.level/10)*0.5)
- upd_reg=flr(((org.level/5)*0.2),0.1)
- --=floor.math(((a2/5)*0,2);0,1)
+ --base stats
+ local upd_stats={}
 
- stat_mods["max health"]=1
+ --stat modifiers
+ local stat_mods={0,0,0,0,0}
+
+ --stats in this scope are referenced from index
+ --[1] max health
+ --[2] attack
+ --[3] defense
+ --[4] max speed
+ --[5] regenration
+
+ -- upd_hlt=flr(10+(org.level*0.75))
+ -- upd_atk=flr(1.7+org.level/3)
+ -- upd_def=flr(0.8+org.level/3)
+ -- upd_spe=min(6,2+(org.level/10)*0.5)
+ -- upd_reg=flr(((org.level/5)*0.2),0.1)
+
+ upd_stats[1]=flr(10+(org.level*0.75))
+ upd_stats[2]=flr(1.7+org.level/3)
+ upd_stats[3]=flr(0.8+org.level/3)
+ upd_stats[4]=min(6,2+(org.level/10)*0.5)
+ upd_stats[5]=flr(((org.level/5)*0.2),0.1)
  
  if (org.player) then
-  --mutation modifications
+  --stat modifications from passive mutations
   for mutation in all(plyr.pmutations) do
-   if (mutation.name=="fast flagella") stat_mods["max speed"]+=0.25
-   if (mutation.name=="hardened membrane") stat_mods["defense"]+=0.25
-   if (mutation.name=="cytotoxic membrane") stat_mods["attack"]+=0.25
-   if (mutation.name=="increased biomass density") stat_mods["max health"]+=0.25
+   if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
   end
-  --gene modifications
+  --stat modification from genes
   for gene in all(plyr.genes) do
    stat_mods[gene.stat_increased]+=gene.num_increase
    stat_mods[gene.stat_decreased]-=gene.num_decrease
   end
-  upd_hlt*=(1+stat_mods["max health"])
-  upd_atk*=(1+stat_mods["attack"])
-  upd_def*=(1+stat_mods["defense"])
-  upd_spe*=(1+stat_mods["max speed"])
-  upd_reg*=(1+stat_mods["regeneration"])
+  for i=1,#upd_stats do
+   upd_stats[i]*=(1+stat_mods[i])
+  end
  end
 
- org.stats.max_health=upd_hlt
- org.stats.atk=upd_atk
- org.stats.def=upd_def
- org.stats.max_speed=upd_spe
- org.stats.reg=upd_reg
- org.ai.aware_r=map_range(org.sz_lvl,1,9,35,74,true)
+ stats.max_health=upd_stats[1]
+ stats.atk=upd_stats[2]
+ stats.def=upd_stats[3]
+ stats.max_speed=upd_stats[4]
+ stats.reg=upd_stats[5]
+ stats.acc=0.3
+ org.stats=stats
 end
 
 --org: org that is hitting
 --oorg: org that is being hit
 function hit_org(org,oorg)
+ local stats,ostats=org.stats,oorg.stats
 	if (oorg.dmg_cdwn>=45) then
-  if (org.stats.atk>=oorg.stats.def) then
-   oorg.health-=(org.stats.atk-oorg.stats.def+0.3)
+  if (stats.atk>=ostats.def) then
+   oorg.health-=(stats.atk-ostats.def+0.3)
    oorg.dmg_cdwn=0
    oorg.dmg_f_cdwn=0
    sfx(11) --damage
@@ -782,8 +737,8 @@ function hit_org(org,oorg)
    bump(org)
   end
   --provocation
-  if (not oorg.player and (oorg.ai.ai_type==2 or oorg.ai.ai_type==3)) oorg.ai.chaser=true
-	else
+  if (not oorg.player and (oorg.ai.ai_type==2 or oorg.ai.ai_type==3) and sees_porg(org)) oorg.ai.chaser=true
+ else
 		bump(org)
 	end
 end
@@ -818,86 +773,82 @@ function org_death(org)
 		add(level_matter,nmatter)
 	end
 
- explosion(level_fx_btm,orgcx,orgcy,org.sz_lvl,true,org.gfx.c_table,5)
+ explosion(level_fx_btm,orgcx,orgcy,org.sz_lvl,false,true,org.gfx.c_table,5)
+ add_sprfx(level_fx_top,orgcx-2,org.y-3,read_args("30,0,-.1,0,0,78,6,6,5"))
 
 	del(level_orgs,org)
 end
 
-function draw_orgs()
-	for dorg in all(level_orgs) do
-		if (not dorg.dead) then 
-   			draw_org(dorg)
-  		end
-	end
-end
-
 --drawing orgs
-function draw_org(org)
- if (not org.dead) then
-  --recolor sprites
- 	set_org_pal(org)
+function draw_orgs()
+	for org in all(level_orgs) do
+		if (not org.dead) then
+   --recolor sprites
+   set_org_pal(org)
 
-  orgw=org.anim.sw
-  orgh=org.anim.sh
+   local stats=org.stats
+   orgw=org.anim.sw
+   orgh=org.anim.sh
 
-  --flash red when damaged
-  --set outline and damage color
-  if (org.dmg_f_cdwn<dmg_f_cdwn) then
-   outl_spr(org.anim.sx,org.anim.sy,orgw,orgh,8,org.x,org.y,org.anim.flpd)
-   --zero palette to damage color
-   for c=1,15 do pal(c,8) end
-  else
-   if (org.player) then
-    outl_spr(org.anim.sx,org.anim.sy,orgw,orgh,5,org.x,org.y,org.anim.flpd)
+   --flash red when damaged, flash white when leveling up
+   --set outline and damage color
+   if (org.dmg_f_cdwn<dmg_f_cdwn) then
+    --zero palette to damage color
+    for c=1,15 do pal(c,8) end
+   elseif (org.flash_f_cdwn<dmg_f_cdwn) then
+    --zero palette to flash color
+    for c=1,15 do pal(c,7) end
    else
     outl_spr(org.anim.sx,org.anim.sy,orgw,orgh,5,org.x,org.y,org.anim.flpd)
+    set_org_pal(org)
    end
-   set_org_pal(org)
-  end
 
-  --flipabble body sprite
-  sspr(org.anim.sx,org.anim.sy,orgw,orgh,org.x,org.y,org.anim.sw,org.anim.sh,org.anim.flpd)
-  --center core sprite
-  sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
+   --flipabble body sprite
+   sspr(org.anim.sx,org.anim.sy,orgw,orgh,org.x,org.y,org.anim.sw,org.anim.sh,org.anim.flpd)
+   --center core sprite
+   sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
 
-  if (org.player) then
-   if (porg.cloaked) then
-    ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
-    fillp(▒)
-    oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
-    oval(org.x+1,org.y+1,org.x+orgw-2,org.y+orgh-2,org.gfx.c_table[2])
-    fillp()
-   elseif (porg.intangible) then
-    fillp(▒)
-    ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
-    fillp()
-   end
-  end
-
-  local orgcx,orgcy=get_org_center(org)
-  --circ(orgcx,orgcy,org.ai.aware_r,8)
-
-  if (not org.player) then
-   --health bar on ai orgs
-   if (org.dmg_cdwn<dmg_cdwn) then
-    reset_pal()
-    local bc
-    if ((org.health/org.stats.max_health)<=0.2) then --low health,red
-     bc=8
-    elseif ((org.health/org.stats.max_health)<=0.5) then --mid health,yellow
-     bc=10
-    else --high health, green
-     bc=11
+   if (org.player) then
+    if (porg.cloaked) then
+     ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
+     fillp(▒)
+     oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
+     oval(org.x+1,org.y+1,org.x+orgw-2,org.y+orgh-2,org.gfx.c_table[2])
+     fillp()
+    elseif (porg.intangible) then
+     fillp(▒)
+     ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
+     fillp()
     end
-    local bx=(org.x+(org.gfx.sz_nms[1]/2))-6
-    local by=(org.y-2)
-    local pc=map_range(org.health,0,org.stats.max_health,0,12,true)
-    rectfill(bx,by,bx+12,by,0)
-    rectfill(bx,by,bx+pc,by,bc)
+   end
+
+   local orgcx,orgcy=get_org_center(org)
+   --circ(orgcx,orgcy,org.ai.aware_r,8)
+
+   if (not org.player) then
+    --health bar on ai orgs
+    if (org.dmg_cdwn<dmg_cdwn) then
+     reset_pal()
+     local bc
+     if ((org.health/stats.max_health)<=0.2) then --low health,red
+      bc=8
+     elseif ((org.health/stats.max_health)<=0.5) then --mid health,yellow
+      bc=10
+     else --high health, green
+      bc=11
+     end
+     local bx=(org.x+(org.gfx.sz_nms[1]/2))-6
+     local by=(org.y-2)
+     local pc=map_range(org.health,0,stats.max_health,0,12,true)
+     rectfill(bx,by,bx+12,by,0)
+     rectfill(bx,by,bx+pc,by,bc)
+    end
    end
   end
- end
- reset_pal()
+  reset_pal()
+  local cx,cy=get_org_center(org)
+  pset(cx,cy,11)
+	end
 end
 
 --when collision occurs but nothing can happen
@@ -908,8 +859,35 @@ function bump(org)
 	end
 end
 -->8
+--gene and mutation functions
 
---player abilities
+function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,c_table)
+ ngene = {
+  name=name,
+  stat_increased=stat_increased,
+  num_increase=num_increase,
+  stat_decreased=stat_decreased,
+  num_decrease=num_decrease,
+  cost=cost,
+  c_table=c_table 
+ }
+ return ngene
+end
+
+function make_mutation(name,active,genes,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table)
+ nmutation = {
+  name=name,
+  active=active, --boolean, if false, is passive
+  genes=genes, --genes required to equip
+  stat_bonus=stat_bonus, --stat increased if passive
+  stat_bonus_v=stat_bonus_v, --value of stat increase if passive (in %)
+  c_cooldown=cooldown,cooldown=cooldown,
+  duration=duration,
+  lsx=lsx,lsy=lsy,ssx=ssx,ssy=ssy, --sprite coordinates, both big and small sprites
+  c_table=c_table --color table
+ }
+ return nmutation
+end
 
 --reads the equiped mutations -passive and active- and assigns them
 function equip_mutations()
@@ -918,8 +896,7 @@ end
 
 --cycles the selected ability
 function cycle_ability()
- 
- if (n_amutations>0) then
+ if (n_amutations>0) then --is there at least 1 active mutatiomn equipped
   local rsg_mutations={}
   for i=1,n_amutations do
    local ni=i+1
@@ -942,7 +919,7 @@ function use_ability()
   if (e_amutation.c_cooldown>=e_amutation.cooldown) then
    if (mname=="dash escape") dash_escape(porg)
    if (mname=="dash attack") dash_attack(porg)
-   if (mname=="intangibility") intangibility(true)
+   if (mname=="intangible") intangible(true)
    if (mname=="cloak") cloak(true)
    e_amutation.c_cooldown=0
   else
@@ -967,14 +944,14 @@ function dash_escape(org)
  sfx(14) --dash escape
 end
 
-function intangibility(activate)
+function intangible(activate)
  porg.intangible=activate
  local cx,cy=get_org_center(porg)
  if (activate) then
-  explosion(level_fx_top,cx,cy,3,false,porg.gfx.c_table,6,15)
+  explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
   sfx(30) --intangibility activate
  else
-  explosion(level_fx_top,cx,cy,3,false,porg.gfx.c_table,6,15)
+  explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
   sfx(31) --intangibility deactivate
  end
 end
@@ -983,10 +960,10 @@ function cloak(activate)
  porg.cloaked=activate
  local cx,cy=get_org_center(porg)
  if (activate) then
-  explosion(level_fx_top,cx,cy,3,false,porg.gfx.c_table,6,15)
+  explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
   sfx(30) --cloak activate
  else
-  explosion(level_fx_top,cx,cy,3,false,porg.gfx.c_table,6,15)
+  explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
   sfx(31) --cloak deactivate
  end
 end
@@ -996,35 +973,6 @@ function get_dash_end(org,max_distance)
  local dash_endx=org.x+(ndx*max_distance)
  local dash_endy=org.y+(ndy*max_distance)
  return dash_endx,dash_endy,ndx,ndy
-end
-
--->8
---gene and mutation functions
-
-function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,c_table)
- ngene = {
-  name=name,
-  stat_increased=stat_increased,
-  num_increase=num_increase,
-  stat_decreased=stat_decreased,
-  num_decrease=num_decrease,
-  cost=cost,
-  c_table=c_table 
- }
- return ngene
-end
-
-function make_mutation(name,active,genes,cooldown,duration,lsx,lsy,ssx,ssy,c_table)
- nmutation = {
-  name=name,
-  active=active, --boolean, if false, is passive
-  genes=genes, --genes required to equip
-  c_cooldown=cooldown,cooldown=cooldown,
-  duration=duration,
-  lsx=lsx,lsy=lsy,ssx=ssx,ssy=ssy, --sprite coordinates, both big and small sprites
-  c_table=c_table --color table
- }
- return nmutation
 end
 
 -->8
@@ -1109,7 +1057,8 @@ function get_pickup(pickup)
   plyr.score+=flr(matter_goal/12)
   upd_lvlup_goal()
   sfx(23) --health pickup sfx
-  explosion(level_fx_top,pickup.x,pickup.y,2,true,pickup.c_table,6,22)
+  explosion(level_fx_top,pickup.x,pickup.y,2,false,true,pickup.c_table,6,22)
+  add_sprfx(level_fx_top,pickup.x-10,pickup.y-7,read_args("30,0,-.2,0,68,15,26,5,1"))
  --nucleos pickup
  elseif (pickup.ptype==2) then
   local ngain
@@ -1119,7 +1068,8 @@ function get_pickup(pickup)
   plyr.score+=flr(matter_goal/7)
   upd_lvlup_goal()
   sfx(27) --nucleo pickup sfx
-  explosion(level_fx_top,pickup.x,pickup.y,2,true,pickup.c_table,8,22)
+  explosion(level_fx_top,pickup.x,pickup.y,2,false,true,pickup.c_table,8,22)
+  add_sprfx(level_fx_top,pickup.x-12,pickup.y-7,read_args("30,0,-.2,0,68,20,31,5,1"))
  end
 
  del(level_pickups,pickup)
@@ -1196,17 +1146,24 @@ function draw_hud()
  --level up bar
  local lbmn,lbmx,lbty,lbby=33,95,3,5 --min x, max x, top y, bottom y
  local lbval=map_range(lmeter_cur,0,lvlup_goal,lbmn,lbmx,true)
- rectfill(lbmn,lbty+hud_top,lbval,lbby+hud_top,11)
+ if (lmeter_cur!=0) rectfill(lbmn,lbty+hud_top,lbval,lbby+hud_top,11)
  --level number
  print_outl(pad_number(porg.level,2,false),7,5,true,97,2+hud_top)
  --matter goal bar
  local mbmn,mbmx,mbty,mbby=56,65,9,13
  local mbval=map_range(mmeter_cur,0,matter_goal,mbmn,mbmx,true)
- rectfill(mbmn,mbty+hud_top,mbval,mbby+hud_top,15)
+ if (mmeter_cur!=0) rectfill(mbmn,mbty+hud_top,mbval,mbby+hud_top,15)
  --matter number
  print_outl(pad_number(plyr.c_matter,4,false),7,5,true,35,9+hud_top)
  --nucleos number
  print_outl(pad_number(plyr.c_nucleos,4,false),7,5,true,80,9+hud_top)
+
+ --print("score: "..plyr.score,27,18,8)
+ --currently equipped mutation
+ if (used_mut_textc<45) then
+  local rx = 97-(#used_mut_text*4)
+  print_outl(used_mut_text,7,1,true,rx,109)
+ end
 end
 
 function hud_sspr(params,direction) --direction [0]:top [1]:bottom [2]:left [3]:right
@@ -1272,15 +1229,19 @@ cam_trans_spd=0.07
 cam_trans_spdx=0.09
 cx_dif=0
 cy_dif=0
+ncam_x=0
+ncam_y=0
+camx_spd=0
+camy_spd=0
 trail_width = 8
 trail_amount = 0.5
+org_c_ofstx,org_c_ofsty=-62,-62 --offset from center of porg
 
 --smooths camera movement to follow porg
 function update_camera()
- local org_c_ofstx,org_c_ofsty=62,62 --offset from center of porg
  local cx_porg,cy_porg=get_org_center(porg)
- cx_dif=(cx_porg-org_c_ofstx)-cam_x
- cy_dif=(cy_porg-org_c_ofsty)-cam_y
+ cx_dif=(cx_porg+org_c_ofstx)-cam_x
+ cy_dif=(cy_porg+org_c_ofsty)-cam_y
 
  if (abs(cx_dif)<0.1) cx_dif=0
  if (abs(cy_dif)<0.1) cy_dif=0
@@ -1289,7 +1250,7 @@ function update_camera()
   cx_dif*=0.05
   cy_dif*=0.05
  else
-  if (get_org_cspeed(porg)>4) then
+  if (get_org_cspeed(porg)>4) then --increases camera speed if org going fast
    cx_dif*=cam_trans_spdx
    cy_dif*=cam_trans_spdx
   else
@@ -1301,6 +1262,25 @@ function update_camera()
  cam_x+=cx_dif
  cam_y+=cy_dif
 
+ camera(cam_x,cam_y)
+end
+
+function update_camera_n()
+ local cx_porg,cy_porg=get_org_center(porg)
+ local cx_target=mid(0,abs(porg.dx)*20,100)*sgn(porg.dx)
+ local cy_target=mid(0,abs(porg.dy)*20,100)*sgn(porg.dy)
+ cx_dif=lerp(cx_dif,cx_target,0.05)
+ cy_dif=lerp(cy_dif,cy_target,0.05)
+
+ local cx,cy=get_org_center(porg)
+ --cam_x=lerp(cam_x,cx+org_c_ofstx+cy_dif,0.1)
+ --cam_y=lerp(cam_y,cy+org_c_ofsty+cy_dif,0.1)
+ ncam_x=lerp(cam_x,cx+org_c_ofstx+cx_dif,0.2)
+ ncam_y=lerp(cam_y,cy+org_c_ofsty+cy_dif,0.2)
+ camx_spd=ncam_x-cam_x
+ camy_spd=ncam_y-cam_y
+ cam_x=ncam_x
+ cam_y=ncam_y
  camera(cam_x,cam_y)
 end
 
@@ -1321,21 +1301,41 @@ function fade(fi)
  pal(custom_pal)
 end
 
---create fx particle
-function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,fill,c_table)
+--create fx particle (dot/circle)
+function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,oval,fill,c_table)
 	local fx={
 		x=x,y=y,
 		t=0,die=die,
 		dx=dx,dy=dy,
 		grav=grav,
-		grow=grow,
+  grow=grow,
 		shrink=shrink,
+  sprit=false,
+  txt=false,
+  oval=oval,
 		r=r,
-  fill=fill,
+  fill=fill, --wether it is a filled circle or a hollow one
 		c=0,
 		c_table=c_table
 	}
 	add(fx_table,fx)
+end
+
+--create fx particle (sprite)
+function add_sprfx(fx_table,x,y,die,dx,dy,grav,sx,sy,sw,sh,outl_col)
+ local fx={
+  x=x,y=y,
+  t=0,die=die,
+  dx=dx,dy=dy,
+  grav=grav,
+  grow=false,
+  shrink=false,
+  sprit=true,
+  txt=false,
+  sx=sx,sy=sy,sw=sw,sh=sh,
+  outl_col=outl_col
+ }
+ add(fx_table,fx)
 end
 
 --update fx particles
@@ -1346,25 +1346,23 @@ function upd_fx(fx_table)
 		fx.t+=1
 		if fx.t>fx.die then del(fx_table,fx) end
 		
-		--color
-		if fx.t/fx.die < 1/#fx.c_table then
-			fx.c=fx.c_table[1]
-		elseif fx.t/fx.die < 2/#fx.c_table then
-			fx.c=fx.c_table[2]
-		elseif fx.t/fx.die < 3/#fx.c_table then
-			fx.c=fx.c_table[3]
-		elseif fx.t/fx.die < 4/#fx.c_table then
-			fx.c=fx.c_table[4]
-		--elseif fx.t/fx.die < 5/#fx.c_table then
-			--fx.c=fx.c_table[5]
-		--else
-			--fx.c=fx.c_table[6]
-		end
+  if (not fx.sprit) then --if fx is dot/circle, set color
+ 		if fx.t/fx.die < 1/#fx.c_table then
+ 			fx.c=fx.c_table[1]
+ 		elseif fx.t/fx.die < 2/#fx.c_table then
+ 			fx.c=fx.c_table[2]
+ 		elseif fx.t/fx.die < 3/#fx.c_table then
+ 			fx.c=fx.c_table[3]
+ 		elseif fx.t/fx.die < 4/#fx.c_table then
+ 			fx.c=fx.c_table[4]
+ 		end
+  end
 		
 		--physics
-		if fx.grav then fx.dy+=.5 end
-		if fx.grow then fx.r+=.1 end
-		if fx.shrink then fx.r-=.1 end
+  fx.dy+=fx.grav
+
+		if (fx.grow) fx.r+=.15
+		if (fx.shrink) fx.r-=.15
 		
 		--movement
 		fx.x+=fx.dx
@@ -1376,17 +1374,33 @@ end
 --renders fx particles
 function draw_fx(fx_table)
 	for fx in all(fx_table) do
-		--draw pixel for size 1, draw
-		--circle for larger
-		if fx.r<=1 then
-			pset(fx.x,fx.y,fx.c)
-		else
-   if (fx.fill) then
-    ovalfill(fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c)
-			else
-    oval(fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c)
-   end
-		end
+  
+  if (fx.sprit) then --if particle is sprite
+   if (fx.outl_col != nil) then outl_spr(fx.sx,fx.sy,fx.sw,fx.sh,fx.outl_col,fx.x,fx.y,false) end
+   sspr(fx.sx,fx.sy,fx.sw,fx.sh,fx.x,fx.y)
+  
+  else --if particle is dot/circle
+ 		--draw pixel for size 1, draw
+ 		--circle for larger
+ 		if fx.r<=1 then
+ 			pset(fx.x,fx.y,fx.c)
+ 		else
+    if (fx.oval) then
+     if (fx.fill) then
+      ovalfill(fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c)
+  			else
+      oval(fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c)
+     end
+    else
+     if (fx.fill) then
+      circfill(fx.x,fx.y,fx.r,fx.c)
+     else
+      circ(fx.x,fx.y,fx.r,fx.c)
+     end
+    end
+ 		end
+  end
+
 	end
 end
 
@@ -1400,10 +1414,11 @@ function trail(fx_table,x,y,w,c_table,num)
 			15+rnd(15), --die
 			0, --dx
 			0, --dy
-			false, --gravity
+			0, --gravity
 			false, --grow
 			false, --shrink
 			1, --radius
+   true, --oval
    true, --fill
 			c_table --color table
 		)
@@ -1424,26 +1439,31 @@ function dash_trail(org,fx_table,norm_dx,norm_dy,max_dist,sz,c_table)
   local trail_r=org.gfx.sz_nms[1]/2
   trail_r=1+(((trail_r-1)/4)*i) --particle size
   local t_spr_l=20+(3*i) --particle lifetime
-  add_fx(level_fx_btm,t_spr_x,t_spr_y,t_spr_l,0,0,false,false,true,trail_r,false,org.gfx.c_table)
+  add_fx(level_fx_btm,t_spr_x,t_spr_y,t_spr_l,0,0,0,false,true,trail_r,true,false,org.gfx.c_table)
  end
 end
 
 --explosion effect
-function explosion(fx_table,x,y,r,fill,c_table,num,die)
+function explosion(fx_table,x,y,r,oval,fill,c_table,num,die)
  for i=0,num do
   add_fx(
    fx_table,x,y, --x y
    die or 30+rnd(25), --die
    rnd(2)-1, --dx
    rnd(2)-1, --dy
-   false, --gravity
+   0, --gravity
    false, --grow
    true, --shrink
    r, --radius
+   oval, --oval
    fill, --fill
    c_table --color table
   )
  end
+end
+
+function txt_popup(txt,x,y,txt_col,outl_col)
+ 
 end
 
 --draws outline of sprite
@@ -1475,6 +1495,20 @@ function print_outl(txt,txt_col,outl_col,full,x,y)
  if (full) do bits="ff" else bits="5a" end
  local str="\^o"..outl_col..bits..txt
  print(str,x,y,txt_col)
+end
+
+--prints a text vertically
+function print_vert(txt,col,x,y,outl,outl_col)
+ local outl=outl or false
+ local outl_col=outl_col or col
+ for i=1,#txt do
+  local py=y+6*(i-1)
+  if (outl) then
+   print_outl(sub(txt,i,i),col,outl_col,true,x,py)
+  else
+   print(sub(txt,i,i),x,py,col)
+  end
+ end
 end
 
 function reset_pal()
@@ -1559,13 +1593,14 @@ end
 
 --moves bg objects for parallax effect
 function upd_bg_objects()
- for i=1,30 do
-  bg_objects[i].x+=(cx_dif*0.5)
-  bg_objects[i].y+=(cy_dif*0.5)
- end
- for i=31,60 do
-  bg_objects[i].x+=(cx_dif*0.2)
-  bg_objects[i].y+=(cy_dif*0.2)
+ for i=1,#bg_objects do
+  local bgobj=bg_objects[i]
+  local f=0
+  if (i<=60) then f=0.5 else f=0.1 end
+  --bgobj.x=lerp(bgobj.x,bgobj.x+camx_spd,f)
+  --bgobj.y=lerp(bgobj.y,bgobj.y+camy_spd,f)
+  bgobj.x=bgobj.x+camx_spd*f
+  bgobj.y=bgobj.y+camy_spd*f
  end
 end
 
@@ -1638,20 +1673,19 @@ function distance(xa,ya,xb,yb)
 end
 
 --calculates collision between two circles
-function cir_cir_colis(ax,ay,ar,bx,by,br)
+function cir_cir_colis(ax,ay,ar,bx,by,br,max_dist)
  local dx,dy,rsum = abs(bx-ax), abs(by-ay), ar+br
- if (dx>87 or dy>87) return false
+ if (dx>max_dist or dy>max_dist) return false
  dx = mid(dx,0,180)
  dy = mid(dy,0,180)
  return (abs((abs(dx*dx)+abs(dy*dy)))) <= (rsum*rsum)
 end
 
 --calculates collision between a circle and a rectangle
-function rect_circ_colis(rect_x,rect_y,rect_w,rect_h,cir_x,cir_y,cir_r)
+function rect_circ_colis(rect_x,rect_y,rect_w,rect_h,cir_x,cir_y,cir_r,max_dist)
  local mx,my = mid(cir_x,rect_x,rect_x+rect_w),mid(cir_y,rect_y,rect_y+rect_h)
- local dx,dy = cir_x-mx,cir_y-my
- dx=abs(dx)
- dy=abs(dy)
+ local dx,dy = abs(cir_x-mx),abs(cir_y-my)
+ if (dx>max_dist or dy>max_dist) return false
  return (abs((abs(dx*dx)+abs(dy*dy)))) <= cir_r*cir_r
 end
 
@@ -1700,6 +1734,11 @@ function normalize_direction(org)
  local n_dx=map_range(org.dx,0,org.stats.max_speed*sgn_dx,0,1*sgn_dx,true)
  local n_dy=map_range(org.dy,0,org.stats.max_speed*sgn_dy,0,1*sgn_dy,true)
  return n_dx,n_dy
+end
+
+function upd_dxdy(org)
+ normalize_move(org)
+ set_nxny(org)
 end
 
 --converts a number from an interval to another
@@ -1760,23 +1799,23 @@ __gfx__
 0e877228e800000000e8e82ee555eee28e8e00666d6666d66d033337d57d00a9902800000000000407f4447fff44400000000000000002222288888888888882
 8e855558e00000000000e255ee55ee552e00e066d6dddd676d033337d57d0a0000a00000000000000044400f4444070000000000000000222288888888888820
 0e255552e800000000000e25555ee552e000e06d6dddddd676d31317d57d00b33b00000000000000000000004440000000000000000000222888888888888820
-e0e2222e000000000e008e2255555522e800006d6dddddd676d33337d57d003bb300000000000000000000000000000000000000000000022888888888888200
-008eeee0e000000000ee00ee222222ee00e0006d6dddddd676d13137d57d03baab3a000000000000000000000000000000000000000000002888888888882000
-0e0080800000000000000080eeeeee08000e006d6dddddd676d31317d57da3baab30000000000000000000000000000000000000000000000228888888220000
-00000e00e000000000000e0008008000e00e0066d6dddd676d013137d57d003bb300000000000000000000000000000000000000000000000002222222000000
-00e0800800000000000ee0000e00e000e0000066676666766d000007676d00b33b00000000000000000000000000000000000000000000000000000000000000
-0080eeee08e000000000000ee00e000e000000d666777766d0000000ddd00a0000a0000000000000000000000000000000000000000000000000888800000000
-e00e8888e000000000000000000e00000000006d66666666d0000000000000000000000000000000000000000000000000000000000000000008888880000000
-08e877228e800000000000000e000000000000d666dddd66d0000000000000000000000000000000000000000000000000000000000000000088888888000000
-00e877e28e0e0000000000000e00ee00000000666d6666d66d000000000000000000000000000000000000000000000000000000000000000088822888000000
-e0e85e558e0000000000e000e00e000e00000066d6dddd676d000000000000000000000000000000000000000000000000000000000000000082222228000000
-08e255552e80000000000e008008000e0000006d6dddddd676d00000000000000000000000000000000000000000000000000000000000000022222222000000
-000e2222e00e000000e0080eeeeee0800e00006d6dddddd676d00000000000000000000000000000000000000000000000000000000000000002222220000000
-0e80eeee08000000000e8ee888888ee0e000006d6dddddd676d00000000000000000000000000000000000000000000000000000000000000000222200000000
-000080080e000000ee00e8822222288e800e006d6dddddd676d00000000000000000000000000000000000000000000000000000000000000000000000000000
-000e00e000000000008e822772772228e8e00066d6dddd676d000000000000000000000000000000000000000000000000000000000000000000088800000000
-000000e00e00000e000e82777e2e2728e0000066676666766d000000000000000000000000000000000000000000000000000000000000000000888880000000
-000e0800800e000e00e82777ee2222228e0000d666777766d0000000000000000000000000000000000000000000000000000000000000000008888888000000
+e0e2222e000000000e008e2255555522e800006d6dddddd676d33337d57d003bb3000000a0a0aaa0aaa0a00aaa0a0a0000000000000000022888888888888200
+008eeee0e000000000ee00ee222222ee00e0006d6dddddd676d13137d57d03baab3a0a00b0b0b000b0b0b000b00b0b0000000000000000002888888888882000
+0e0080800000000000000080eeeeee08000e006d6dddddd676d31317d57da3baab30bbb0bbb0bb00bbb0b000b00bbb0000000000000000000228888888220000
+00000e00e000000000000e0008008000e00e0066d6dddd676d013137d57d003bb300030030303000303030003003030000000000000000000002222222000000
+00e0800800000000000ee0000e00e000e0000066676666766d000007676d00b33b00000030303330303033303003030000000000000000000000000000000000
+0080eeee08e000000000000ee00e000e000000d666777766d0000000ddd00a0000a00000cc00c0c00cc0c000ccc00cc00cc00000000000000000888800000000
+e00e8888e000000000000000000e00000000006d66666666d0000000a000000000000c00c0c0c0c0c000c000c000c0c0c0000000000000000008888880000000
+08e877228e800000000000000e000000000000d666dddd66d0000000a00000000000aaa0a0a0a0a0a000a000aa00a0a0aaa00000000000000088888888000000
+00e877e28e0e0000000000000e00ee00000000666d6666d66d00000a0a0000000000080080808080800080008000808000800000000000000088822888000000
+e0e85e558e0000000000e000e00e000e00000066d6dddd676d0000a000a000000000000080800880088088808880880088000000000000000082222228000000
+08e255552e80000000000e008008000e0000006d6dddddd676d000a0a0a000000000070070007770707077707000007070777070070000000022222222000000
+000e2222e00e000000e0080eeeeee0800e00006d6dddddd676d00a00a00a00000000b0b0b000b000b0b0b000b00000b0b0b0b0b0b0b000000002222220000000
+0e80eeee08000000000e8ee888888ee0e000006d6dddddd676d00a00a00a000000000000b000bb00b0b0bb00b00000b0b0bbb0b0000000000000222200000000
+000080080e000000ee00e8822222288e800e006d6dddddd676d0a0000000a0000000070030003000303030003000003030300000070000000000000000000000
+000e00e000000000008e822772772228e8e00066d6dddd676d0a0000a0000a000000b0b033303330030033303330000330300030b0b000000000088800000000
+000000e00e00000e000e82777e2e2728e0000066676666766d0a000000000a000000000000000000000000000000000000000000000000000000888880000000
+000e0800800e000e00e82777ee2222228e0000d666777766d000aaaaaaaaa0000000000000000000000000000000000000000000000000000008888888000000
 0e080eeee0800000e8e8227ee222ee228e8e006d66666666d0000000000000000000000000000000000000000000000000000000000000000008222228000000
 008ee8888ee8e00000e82222222eeee28e00eed666dddd66d0000000000000000000000000000000000000000000000000000000000000000002222222000000
 e00e772228e000ee00e827255e5eeee28e0000666d6666d66d000000000000000000000000000000000000000000000000000000000000000000222220000000
@@ -1785,12 +1824,12 @@ e00e772228e000ee00e827255e5eeee28e0000666d6666d66d000000000000000000000000000000
 e0e85e55558e0000000e255eee555552e000e06d6dddddd676d00000000000000000000000000000000000000000000000000000000000000000000000000000
 08e25ee5552e80000e8e2555ee555552e800006d6dddddd676d00000000000000000000000000000000000000000000000000000000000000000000000000000
 000e255552e00e00e008e2255555522e00ee006d6dddddd676d00000000000000000000000000000000000000000000000000000000000000000000000000000
-0e8ee2222ee80000000e0ee222222ee8e0000066d6dddd676d000000000000000000000000000000000000009a0000000000000000cc00000000009a00000000
-00080eeee080e00000e0080eeeeee0800e000066676666766d0000000000000000000000000000000000000a00900000000000000c77c00000009009a0090a00
-00e0080080e000000000e000800800e0000000d666777766d0000000000000000000000000000000000000909a0a000000000000c7007c0000000a009a009a0a
-0000e00e000000000000e000e00e000e0000006d66666666d0000000000000000000000000000000000000a0a909000000000000c7007c0000000a009a0aa90a
-0000000e00e00000000000ee00e00000000000d666dddd66d00000000000000000000000000000000000000900a00000000000000c77c00000009009a000009a
-000e00e000e000000000000000e00000000000666d6666d66d00000000000000000000000000000000000000a90000000000000000cc00000000009a0000aaa0
+0e8ee2222ee80000000e0ee222222ee8e0000066d6dddd676d000000000000000000000000000000000000009a00000000a0a00a00cc00000000009a00000000
+00080eeee080e00000e0080eeeeee0800e000066676666766d0000000000000000000000000000000000000a00900000000a99a00c77c00000009009a0090a00
+00e0080080e000000000e000800800e0000000d666777766d0000000000000000000000000000000000000909a0a00000009009ac7007c0000000a009a009a0a
+0000e00e000000000000e000e00e000e0000006d66666666d0000000000000000000000000000000000000a0a909000000a90090c7007c0000000a009a0aa90a
+0000000e00e00000000000ee00e00000000000d666dddd66d00000000000000000000000000000000000000900a00000000a99a00c77c00000009009a000009a
+000e00e000e000000000000000e00000000000666d6666d66d00000000000000000000000000000000000000a900000000a00a0a00cc00000000009a0000aaa0
 000e0080080000000000000000e0000e00000066d6dddd676d00000000000000000000000000000000000000000000000aaa000000c0c0c00009900000000000
 000080eeee000ee0000000000e0000e00000006d6dddddd676d000000000000000000000000000000000000000000aa0a000a000c0000000c009a90a90000000
 0000ee8888ee800000000e00080000800000006d6dddddd676d0000000000000000000000000000000000000000aa00a00a00a000000000000009aa900000000
@@ -1823,12 +1862,12 @@ ee8e25ee55ee52e8e004440445445440000000000000000000000000000000000000000000000000
 00000008008000e00005222250222206666d6666d6dd000000000000000000000000000000000000000000000009aa09aa0000000a09990aa000c010000010c0
 0000000e00e00000005222222522220666d6dddd6766000000000000000000000000000000000000000000000900090009000000009aaa9000000000ccc00000
 000000e000e0000000528888258888076d6dddddd6760000000000000000000000000000000000000000000009aa09aa000000aa09a000a9000c010c111c010c
-000000000000000000052882508888076d6dddddd67600000000000000000000000000000000000000000000000900090aaa0000a9a0a0a9a00c010c171c010c
-000000000000000000055225500000076d6dddddd676000000000000000000000000000000000000000000000009aa00a000a00009a000a90aac010c111c010c
-000000000000000000000550000000076d6dddddd676000000000000000000000000000000000000000000000000090a0aaa0a00009aaa9000000000ccc00000
-0000000000000000000000000000000666d6dddd6766000000000000000000000000000000000000000000000000000a0a0a0a00aa09990a0000c010000010c0
-0000000000000000000000000000000666676666766600000000000000000000000000000000000000000000000000090999090a0000a00a0000c000111000c0
-00000000000000000000000000000006d6667777666d000000000000000000000000000000000000000000000000000090009000000a0000a0000cc00000cc00
+077770000000000000052882508888076d6dddddd67600000000000000000000000000000000000000000000000900090aaa0000a9a0a0a9a00c010c171c010c
+777777000000000000055225500000076d6dddddd676000000000000000000000000000000000000000000000009aa00a000a00009a000a90aac010c111c010c
+dd77dd000000000000000550000000076d6dddddd676000000000000000000000000000000000000000000000000090a0aaa0a00009aaa9000000000ccc00000
+7777770000000000000000000000000666d6dddd6766000000000000000000000000000000000000000000000000000a0a0a0a00aa09990a0000c010000010c0
+0777700000000000000000000000000666676666766600000000000000000000000000000000000000000000000000090999090a0000a00a0000c000111000c0
+07007000000000000000000000000006d6667777666d000000000000000000000000000000000000000000000000000090009000000a0000a0000cc00000cc00
 0000000000000000000000000000000d6d66666666d6000000000000000000000000000000000000000000000000000009990000000a000000000000ccc00000
 d6d6d6666777777766666d6d6666666666666666666666666666666666666666666666666666666666666666666666666666666666d000000000000000000000
 6d6d666776666666776666d6d666666666666666666666666666666666666666666666666666666666666666666666666666666666d000000000000000000000
