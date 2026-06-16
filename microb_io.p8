@@ -7,7 +7,7 @@ __lua__
 function _init()
  game_level=1 --tracks difficulty of the game and availability of resources
 
- max_orgs=15 --max qty of organisms
+ max_orgs=20 --max qty of organisms
  org_spawn_t=0.5 --timer to spawn new organisms
  max_matter=22 --max qty of org. matter
  mat_spawn_t=0.5 --timer to spawn new org. matter
@@ -220,6 +220,8 @@ function game_draw()
  draw_fx(level_fx_btm)
  draw_orgs()
  draw_fx(level_fx_top)
+
+ draw_debug_camera()
 
  camera()
 
@@ -686,11 +688,11 @@ function set_org_stats(org)
  -- upd_spe=min(6,2+(org.level/10)*0.5)
  -- upd_reg=flr(((org.level/5)*0.2),0.1)
 
- upd_stats[1]=flr(10+(org.level*0.75))
- upd_stats[2]=flr(1.7+org.level/3)
- upd_stats[3]=flr(0.8+org.level/3)
- upd_stats[4]=min(6,2+(org.level/10)*0.5)
- upd_stats[5]=flr(((org.level/5)*0.2),0.1)
+ upd_stats[1]=flr(10+(org.level*0.75)) --max health
+ upd_stats[2]=flr(1.7+org.level/3) --attack
+ upd_stats[3]=flr(0.8+org.level/3) --defense
+ upd_stats[4]=min(6,1+(org.level/10)*0.5) --max speed
+ upd_stats[5]=flr(((org.level/5)*0.2),0.1) --regeneration
  
  if (org.player) then
   --stat modifications from passive mutations
@@ -839,8 +841,8 @@ function draw_orgs()
    end
   end
   reset_pal()
-  local cx,cy=get_org_center(org)
-  pset(cx,cy,11)
+  --local cx,cy=get_org_center(org)
+  --pset(cx,cy,11)
 	end
 end
 
@@ -1035,8 +1037,7 @@ end
 
 function draw_pickups()
  for dpickup in all(level_pickups) do
-  outl_spr(dpickup.sx,dpickup.sy,8,8,5,dpickup.x,dpickup.y)
-  sspr(dpickup.sx,dpickup.sy,8,8,dpickup.x,dpickup.y)
+  outl_spr_d(dpickup.sx,dpickup.sy,8,8,5,dpickup.x,dpickup.y)
  end
 end
 
@@ -1074,11 +1075,11 @@ function draw_hud()
  --health meter
  local dmg_miny,dmg_maxy=2,21
  for i=0,4 do
-  local params="51,0,4,19,"..3+(4*i)..",3"
-  hud_sspr(params,0)
+  hud_sspr("51,0,4,19,"..3+(4*i)..",3",0)
  end
  local dmg_val=map_range(porg.stats.max_health-porg.health,0,porg.stats.max_health,dmg_miny,dmg_maxy,true)
  rectfill(3,dmg_miny+hud_top,21,dmg_val+hud_top,5)
+ if (low_health(porg)) outl_spr_d(51,21,11,11,1,7,6+hud_top,false)
 
  --top section
  hud_sspr("0,85,26,27,0,0",0)
@@ -1098,8 +1099,7 @@ function draw_hud()
    reset_pal()
    for i=1,n_amutations-2 do
     local sdx=85-(11*i)
-    local params="13,115,13,13,"..sdx..",115"
-    hud_sspr(params,1)
+    hud_sspr("13,115,13,13,"..sdx..",115",1)
    end
   end
  end
@@ -1120,8 +1120,7 @@ function draw_hud()
    local d_amutation=plyr.amutations[rem_amutations-(i-1)]
    pal(8,d_amutation.c_table[1])
    pal(2,d_amutation.c_table[2])
-   local params="114,20,8,8,"..88-(11*(i-1))..",118"
-   hud_sspr(params,1) --crystal
+   hud_sspr("114,20,8,8,"..88-(11*(i-1))..",118",1) --crystal
    reset_pal()
    sspr(d_amutation.ssx,d_amutation.ssy,6,6,89-(11*(i-1)),119+hud_btm) --icon
   end
@@ -1212,6 +1211,8 @@ cam_trans_spd=0.07
 cam_trans_spdx=0.09
 cx_dif=0
 cy_dif=0
+cx_ctarget=0
+cy_ctarget=0
 ncam_x=0
 ncam_y=0
 camx_spd=0
@@ -1247,16 +1248,17 @@ function update_camera()
  camera(cam_x,cam_y)
 end
 
+--smooths camera movement to follow in front of porg
 function update_camera_n()
  local cx_porg,cy_porg=get_org_center(porg)
- local cx_target=mid(0,abs(porg.dx)*20,100)*sgn(porg.dx)
- local cy_target=mid(0,abs(porg.dy)*20,100)*sgn(porg.dy)
+ cx_target=mid(0,abs(porg.dx)*20,100)*sgn(porg.dx)
+ cy_target=mid(0,abs(porg.dy)*20,100)*sgn(porg.dy)
+ cx_ctarget=lerp(cx_ctarget,cx_target,0.1)
+ cy_ctarget=lerp(cy_ctarget,cy_target,0.1)
  cx_dif=lerp(cx_dif,cx_target,0.05)
  cy_dif=lerp(cy_dif,cy_target,0.05)
 
  local cx,cy=get_org_center(porg)
- --cam_x=lerp(cam_x,cx+org_c_ofstx+cy_dif,0.1)
- --cam_y=lerp(cam_y,cy+org_c_ofsty+cy_dif,0.1)
  ncam_x=lerp(cam_x,cx+org_c_ofstx+cx_dif,0.2)
  ncam_y=lerp(cam_y,cy+org_c_ofsty+cy_dif,0.2)
  camx_spd=ncam_x-cam_x
@@ -1264,6 +1266,15 @@ function update_camera_n()
  cam_x=ncam_x
  cam_y=ncam_y
  camera(cam_x,cam_y)
+end
+
+function draw_debug_camera()
+ local cx,cy=get_org_center(porg)
+ pset(cx,cy,11)
+ line(cx,cy,cx+cx_target,cy+cy_target,10)
+ line(cx,cy,cx+cx_dif,cy+cy_dif,9)
+ pset(cam_x+62,cam_y+62,11)
+ --line(cx,cy,)
 end
 
 function fade(fi)
@@ -1460,6 +1471,12 @@ function outl_spr(sx,sy,sw,sh,col_outl,x,y,flp)
  reset_pal()
 end
 
+--draws sprite with outline (only for sprites that never get recolored)
+function outl_spr_d(sx,sy,sw,sh,col_outl,x,y,flp)
+ outl_spr(sx,sy,sw,sh,col_outl,x,y,flp)
+ sspr(sx,sy,sw,sh,x,y,sw,sh,flp)
+end
+
 --prints text with outline
 --"\^o<color><bits>"
 --<color>: a single hex digit (0-f) representing the outline color.
@@ -1612,13 +1629,15 @@ end
 
 --restrains move speed so that both axis combined don't exceed the maximum speed
 function normalize_move(org)
- local dsum=abs(org.dx)+abs(org.dy)
- if (dsum>org.stats.max_speed) then
-  local factor=org.stats.max_speed/dsum
-  local ndx=org.dx*factor
-  local ndy=org.dy*factor
-  org.dx=ndx
-  org.dy=ndy
+ local length = sqrt(org.dx*org.dx+org.dy*org.dy)
+ if length>0 then
+  if length>org.stats.max_speed then
+   local factor=org.stats.max_speed/length
+   local ndx=org.dx*factor
+   local ndy=org.dy*factor
+   org.dx=ndx
+   org.dy=ndy
+  end
  end
 end
 
@@ -2018,12 +2037,12 @@ d00f80000eb0510b05101050c154061143c0532a0521e0003cb272eb161ab150630210323340143c
 0000000025050220501d0501905014050130501105010050100501105013050170501a0501e05020050250502c050230001600024000250002700017000170001700017000170001800000000000000000000000
 4901000015020160201602014020110200e0200d0200d0200f02011020170201b0201e02021020240202402000000000000000000000000000000000000000000000000000000000000000000000000000000000
 080000001634014340143401334013340123401234011340103300d3300c3300b33009300143001430009300093000d30011300113002b3002c3002c3002a300253001f3001b3001930015300133000030000300
-a901000016030120300f0300d03009030090300703007030070300603006030060300503005030040300403003030030300000000000000000000000000000000000000000000000000000000000000000000000
+a901000016015120150f0150d01509015090150701507015070150601506015060150501505015040150401503015030150000500005000050000500005000050000500005000050000500005000050000500005
 a8030000000000501016230222400f650156401d64018640186401763011030196300803020630036200262004020016200162001020016200462001610016100060000600006000060000600006000060000600
 000100001c05018050160501705019050200502c0503305033050300502d05026050240501f0501c0501a050180401a0401b030170300e0300802001020000200000000000000000000000000000000000000000
 000100001b05018050180501a05022050260502f0503405034050320502f0502a05027050200501c05033040150402a0401803021020120100901014010010100101003000010000000000000000000000000000
 000300003805036050350503405034050300502a550295402c5402f540325402d04027040240402a0402d040240301c0301403009020050101f0001200015000160000e500075000550003500025000250001500
-002000200675006750067500675006750067500675006750027500275002750027500275002750027500475009750097500975009750097500975009750097500b7500b7500b7500b7500b7500b7500b75008750
+012000200673006730067300673006730067300673006730027300273002730027300273002730027300473009730097300973009730097300973009730097300b7300b7300b7300b7300b7300b7300b73008730
 d10e00001173511735117351173511735117151171511715117151171511735117351173511735117351171511715117151171511715117351173511735117351173511715117151171511715117151173511735
 210e002008002080021406208002080020700208002080021706205002080020400219062270021b06222002080022200214062220022300223002190021a0021706200002000020000219062000021706200002
 010e00000213500105091350010517005051351d00505135001050513503105031350513503105021350310502135001050913500105001050513500105051350010505135001050313505135001050213500105
