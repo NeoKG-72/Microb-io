@@ -7,7 +7,7 @@ __lua__
 function _init()
  game_level=1 --tracks difficulty of the game and availability of resources
 
- max_orgs=20 --max qty of organisms
+ max_orgs=15 --max qty of organisms
  org_spawn_t=0.5 --timer to spawn new organisms
  max_matter=22 --max qty of org. matter
  mat_spawn_t=0.5 --timer to spawn new org. matter
@@ -23,7 +23,8 @@ function _init()
  lo_crnr=350
 
  dmg_f_cdwn=5
- dmg_cdwn=15
+ dmg_cdwn=45
+ bnc_cdwn=15
 
  org_fric=0.85
 
@@ -190,7 +191,8 @@ function game_update()
   create_pickup(ptype)
  end
 
-	upd_orgs()
+	--upd_orgs()
+ n_update_orgs()
 	upd_fx(level_fx_btm)
  upd_fx(level_fx_top)
  upd_fx(hud_fx)
@@ -228,6 +230,8 @@ function game_draw()
  if (not porg.dead) draw_hud()
  draw_fx(hud_fx)
 
+ print("dx:"..porg.dx,20,20,8)
+ print("dy:"..porg.dy,20,27,8)
 
  if (porg.dead) death_draw()
 end
@@ -250,6 +254,7 @@ function make_org(x,y,l,player)
   dmg_f_cdwn=dmg_f_cdwn,
   flash_f_cdwn=dmg_f_cdwn,
 		bnc_cdwn=15,
+  colided=false,colided_org={},orgs_colided={}, --stores colisions with other orgs
   gfx={ --stores data for visuals and effects
 			col=1, --[1]:red, [2]:blue, [3]:yellow, [4]:green
 			c_table={14,8,2,5}, --default color table is red
@@ -340,7 +345,7 @@ end
 function upd_orgs()
 	for uorg in all(level_orgs) do
 		if (not uorg.dead) then
-			uorg.bnc_cdwn+=1
+			uorg.bnc_cdwn=min(bnc_cdwn,uorg.bnc_cdwn+1)
 			
 			if (uorg.player) then
     if (time()>2) then
@@ -369,7 +374,7 @@ function upd_orgs()
      if (check_coli_pickup(cpickup)) get_pickup(cpickup)
     end
 
-    porg.flash_f_cdwn = mid(dmg_f_cdwn,porg.flash_f_cdwn+1)
+    porg.flash_f_cdwn = min(dmg_f_cdwn,porg.flash_f_cdwn+1)
 
 			else
 				move_aiorg(uorg)
@@ -381,10 +386,63 @@ function upd_orgs()
 				if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
 			end
 
-   uorg.dmg_cdwn = min(45,uorg.dmg_cdwn+1)
+   uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
    uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
 		end
 	end
+end
+
+function n_update_orgs()
+
+ cor_move_f = cocreate(move_orgs)
+  
+ coresume(cor_move_f)
+
+ check_all_org_colis()
+
+ coresume(cor_move_f)
+
+ for uorg in all(level_orgs) do
+  if (not uorg.dead) then
+   uorg.bnc_cdwn = min(bnc_cdwn,uorg.bnc_cdwn+1)
+   uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
+   uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
+   upd_anim(uorg.anim)
+
+   --collision with matter
+   for matter in all(level_matter) do
+    if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
+   end
+
+   if (uorg.player) then
+    porg.flash_f_cdwn = min(dmg_f_cdwn,porg.flash_f_cdwn+1)
+   
+    --collision with level pickups
+    for cpickup in all(level_pickups) do
+     if (check_coli_pickup(cpickup)) get_pickup(cpickup)
+    end
+
+    n_amutations=#plyr.amutations --num of equipped active mutations
+    if (n_amutations>0) e_amutation=plyr.amutations[n_amutations] --currently equipped active mutation
+    
+    if (time()%1==0) then
+     for mutation in all(plyr.amutations) do
+      if (mutation.c_cooldown<mutation.cooldown) then
+       mutation.c_cooldown+=1
+       if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
+        if (mutation.name=="intangible") intangible(false)
+        if (mutation.name=="cloak") cloak(false)
+       end
+      end
+     end
+    end
+
+    action_input()
+   end
+
+  end
+ end
+
 end
 
 --consumes player movement
@@ -404,11 +462,11 @@ function move_playerorg()
 	
 	--collision with other organisms
 	for oorg in all(level_orgs) do
-		if (check_coli_orgs(porg,porg.nx,porg.ny,oorg)) then
+		if (check_coli_orgs(porg,oorg)) then
 			if (rchance(0.80)) then
 				if (rchance(0.5)) then porg.dx=0	else	porg.dy=0	end
 			end
-   if (porg.dx>=0.05 or porg.dy>=0.05) hit_org(porg,oorg)
+   --if (porg.dx>=0.05 or porg.dy>=0.05) hit_org(porg,oorg)
   end
 	end
 	
@@ -459,16 +517,16 @@ function move_aiorg(org)
 	
  --org collisions
 	for oorg in all(level_orgs) do
-  if (check_coli_orgs(org,org.nx,org.ny,oorg)) then
+  if (check_coli_orgs(org,oorg)) then
    if rchance(0.3) then
     if rchance(0.5) then
      org.dx=-org.dx
      upd_dxdy(org)
-     if (check_coli_orgs(org,org.nx,org.ny,oorg)) dn_flipreset(org)
+     if (check_coli_orgs(org,oorg)) dn_flipreset(org)
     else
      org.dy=-org.dy
      upd_dxdy(org)
-     if (check_coli_orgs(org,org.nx,org.ny,oorg)) dn_flipreset(org)
+     if (check_coli_orgs(org,oorg)) dn_flipreset(org)
     end
    else
     --org.dx,org.dy=0,0
@@ -496,30 +554,99 @@ function move_orgs()
  
  --sets the desired new positions for all orgs
  for morg in all(level_orgs) do
+  local stats = morg.stats
+  local inc = stats.max_speed*stats.acc
 
+  --apply friction
+  morg.dx*=org_fric
+  morg.dy*=org_fric
+
+  if (morg.player) then --player movement
+   move_input()
+
+  else --ai movement
+   --if should move with intent or randomly
+   local active = 
+    (morg.ai.chaser and morg.level>=porg.level)
+    or
+    (morg.ai.runner and porg.level>morg.level)
+
+   if active and sees_porg(morg) and rchance(0.75) then
+    local dire=(flee(morg)) and -1 or 1
+    local at=atan2(porg.y-morg.y,porg.x-morg.x)
+
+    at+=rnd(0.15)-0.075
+
+    morg.dx+=sin(at)*stats.acc*dire
+    morg.dy+=cos(at)*stats.acc*dire
+
+    if (morg.ai.dasher and rchance(0.05)) dash_attack(morg)
+
+   else
+    morg.dx+=rndb(-stats.acc,stats.acc)
+    morg.dy+=rndb(-stats.acc,stats.acc)
+   end
+  end
+
+  --constrain movement speed
+  morg.dx=mid(-stats.max_speed,morg.dx,stats.max_speed)
+  morg.dy=mid(-stats.max_speed,morg.dy,stats.max_speed)
+
+  upd_dxdy(morg)
  end
 
  --calls back to upd_orgs() to calculate collisions
  yield()
 
- --then solves collisions for all orgs
- for corg in all(level_orgs) do
+ --then solve collisions for all orgs and apply movement
+ for org_a in all(level_orgs) do
+  if (org_a.colided) then
 
+   local corg_b = org_a.colided_org
+
+   if (org_a.player) then --player-side collision handling
+    if rchance(0.8) then
+     --if rchance(0.5) then porg.dx=0 else porg.dy=0 end
+    end
+    if (porg.dx>=0.05 or porg.dy>=0.05) hit_org(porg,corg_b)
+   
+   else --ai-side collision handling
+    if rchance(0.3) then --try to reverse direction if colided
+     if rchance(0.5) then
+      org_a.dx=-org_a.dx
+      upd_dxdy(org_a)
+      if (check_coli_orgs(org_a,corg_b)) dn_flipreset(org_a)
+     else
+      org_a.dy=-org_a.dy
+      upd_dxdy(org_a)
+      if (check_coli_orgs(org_a,corg_b)) dn_flipreset(org_a)
+     end
+    else
+     --org.dx,org.dy=0,0
+     org_a.dx*=-1
+     org_a.dy*=-1
+     upd_dxdy(org_a)
+    end
+    if (corg_b.player and org_a.ai.chaser) then hit_org(org_a,corg_b) else bump(org_a) end
+   end
+  end
+
+  normalize_move(org_a)
+  org_a.x+=org_a.dx
+  org_a.y+=org_a.dy
+  fix_move_bounds(org_a)
+  spawn_trail(org_a) --spawns movement trail particles
  end
 
- --finally, apply movement
- normalize_move(org)
- org.x+=org.dx
- org.y+=org.dy
- fix_move_bounds(org)
- 
- --move trail
- spawn_trail(org)
+ upd_bg_objects() --updates background objects positions
 end
 
 fi=0
 --consumes player movement input
 function move_input()
+ local stats=porg.stats
+ local inc=stats.acc
+ --local inc=stats.max_speed*stats.acc
  if (time()>2) then
   if (btn(⬅️)) porg.dx-=inc
   if (btn(➡️)) porg.dx+=inc
@@ -530,32 +657,30 @@ end
 
 --consumes player action input
 function action_input()
- if (btnp(❎)) then
-  --level_up()
-  --fi+=1
-  --fade(fi)
-  x_pressed=true
-  cycle_ability()
- else
-  x_pressed=false
+ if(time()>2) then
+  if (btnp(❎)) then
+   --level_up()
+   --fi+=1
+   --fade(fi)
+   x_pressed=true
+   cycle_ability()
+  else
+   x_pressed=false
+  end
+  if (btnp(🅾️)) then
+   o_pressed=true
+   use_ability()
+  else
+   o_pressed=false
+  end
  end
- if (btnp(🅾️)) then
-  o_pressed=true
-  use_ability()
- else
-  o_pressed=false
- end
-end
-
-function set_nxny(org)
-	org.nx=org.x+org.dx
-	org.ny=org.y+org.dy
 end
 
 function dn_flipreset(org)
 	org.dx=-org.dx
 	org.dy=-org.dy
-	set_nxny(org)
+	org.nx=org.x+org.dx
+ org.ny=org.y+org.dy
 end
 
 --change later to take size into account instead of level?
@@ -579,7 +704,7 @@ function sees_porg(org)
 end
 
 --check collision between first org and second org, in the direction first org wants do go (chage later!)
-function check_coli_orgs(org,nx,ny,oorg)
+function check_coli_orgs(org,oorg)
  if (oorg==org) return false
  if ((org==porg or oorg==porg) and porg.intangible) return false
  local org_c=((org.gfx.sz_nms[1])/2)
@@ -589,12 +714,32 @@ end
 
 --checks every possible pairs between the elements of the org list
 function check_all_org_colis()
+ 
+ --set all orgs colided as false before checking
  for i=1,#level_orgs do
-  local ni=i+1
-  for ni=i+1,((#level_orgs-i)+ni) do
-   --check_coli_orgs()
-   print("a:"..i..", b:"..ni)
+  level_orgs[i].colided = false
+  level_orgs[i].orgs_colided = {}
+ end
+
+ for i=1,#level_orgs do
+
+  local c_orga = level_orgs[i]
+
+  --check all possible org pairs for collisions
+  --if a collision happens, register it in both orgs
+  for ni=i+1,#level_orgs do
+   local c_orgb = level_orgs[ni]
+
+   if (check_coli_orgs(c_orga,c_orgb)) then
+    c_orga.colided = true
+    c_orgb.colided = true
+    add(c_orga.orgs_colided,c_orgb)
+    add(c_orgb.orgs_colided,c_orga)
+   end
   end
+
+  --if org a colided with orgs b, randomly chose 1 org b to keep for colision resolving
+  if (c_orga.colided) c_orga.colided_org = rnd(c_orga.orgs_colided)
  end
 end
 
@@ -760,7 +905,7 @@ end
 --oorg: org that is being hit
 function hit_org(org,oorg)
  local stats,ostats=org.stats,oorg.stats
-	if (oorg.dmg_cdwn>=45) then
+	if (oorg.dmg_cdwn>=dmg_cdwn) then
   if (stats.atk>=ostats.def) then
    oorg.health-=(stats.atk-ostats.def+0.3)
    oorg.dmg_cdwn=0
@@ -886,7 +1031,7 @@ end
 
 --when collision occurs but nothing can happen
 function bump(org)
-	if (org.bnc_cdwn>=15) then
+	if (org.bnc_cdwn>=bnc_cdwn) then
 		sfx(12) --bumping sound
 		org.bnc_cdwn=0
 	end
@@ -1758,7 +1903,8 @@ end
 
 function upd_dxdy(org)
  normalize_move(org)
- set_nxny(org)
+ org.nx=org.x+org.dx
+ org.ny=org.y+org.dy
 end
 
 --converts a number from an interval to another
