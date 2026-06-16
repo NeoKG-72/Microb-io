@@ -270,7 +270,7 @@ function make_org(x,y,l,player)
 	return norg
 end
 
---ai org creation
+--ai org setup
 function create_aiorg()
 	local spawnx=0
 	local spawny=0
@@ -308,6 +308,7 @@ function create_aiorg()
 	add(level_orgs,norg)
 end
 
+--player org setup
 function create_playerorg()
 	porg = make_org(188,188,1,true)
  set_ai_params(porg,0,false,false,1,1)
@@ -344,7 +345,7 @@ function upd_orgs()
 			if (uorg.player) then
     if (time()>2) then
      move_playerorg()
-     player_action()
+     action_input()
     end
 
 				upd_anim(porg.anim)
@@ -386,26 +387,6 @@ function upd_orgs()
 	end
 end
 
-fi=0
---consumes player actions
-function player_action()
- if (btnp(❎)) then
-  --level_up()
-  --fi+=1
-  --fade(fi)
-  x_pressed=true
-  cycle_ability()
- else
-  x_pressed=false
- end
- if (btnp(🅾️)) then
-  o_pressed=true
-  use_ability()
- else
-  o_pressed=false
- end
-end
-
 --consumes player movement
 function move_playerorg()
  
@@ -415,10 +396,7 @@ function move_playerorg()
  local inc=stats.max_speed*stats.acc
 
  --movement input
- if (btn(⬅️)) porg.dx-=inc
- if (btn(➡️)) porg.dx+=inc
- if (btn(⬆️)) porg.dy-=inc
- if (btn(⬇️)) porg.dy+=inc
+ move_input()
 	
  porg.dx=mid(porg.dx,-stats.max_speed,stats.max_speed)
  porg.dy=mid(porg.dy,-stats.max_speed,stats.max_speed)
@@ -459,7 +437,7 @@ function move_aiorg(org)
   (org.ai.runner and porg.level>org.level)
 
  if active and sees_porg(org) and rchance(.75) then
-  local dire=(oorg_strngr(org) or low_health(org)) and -1 or 1
+  local dire=(flee(org)) and -1 or 1
   local at=atan2(porg.y-org.y,porg.x-org.x)
 
   at+=rnd(.15)-.075
@@ -513,6 +491,62 @@ function move_aiorg(org)
 	spawn_trail(org)
 end
 
+--move all orgs, with collision handling
+function move_orgs()
+ 
+ --sets the desired new positions for all orgs
+ for morg in all(level_orgs) do
+
+ end
+
+ --calls back to upd_orgs() to calculate collisions
+ yield()
+
+ --then solves collisions for all orgs
+ for corg in all(level_orgs) do
+
+ end
+
+ --finally, apply movement
+ normalize_move(org)
+ org.x+=org.dx
+ org.y+=org.dy
+ fix_move_bounds(org)
+ 
+ --move trail
+ spawn_trail(org)
+end
+
+fi=0
+--consumes player movement input
+function move_input()
+ if (time()>2) then
+  if (btn(⬅️)) porg.dx-=inc
+  if (btn(➡️)) porg.dx+=inc
+  if (btn(⬆️)) porg.dy-=inc
+  if (btn(⬇️)) porg.dy+=inc
+ end
+end
+
+--consumes player action input
+function action_input()
+ if (btnp(❎)) then
+  --level_up()
+  --fi+=1
+  --fade(fi)
+  x_pressed=true
+  cycle_ability()
+ else
+  x_pressed=false
+ end
+ if (btnp(🅾️)) then
+  o_pressed=true
+  use_ability()
+ else
+  o_pressed=false
+ end
+end
+
 function set_nxny(org)
 	org.nx=org.x+org.dx
 	org.ny=org.y+org.dy
@@ -527,6 +561,10 @@ end
 --change later to take size into account instead of level?
 function oorg_strngr(org)
  return (org.ai.runner and porg.level>org.level)
+end
+
+function flee(org)
+ return (org.ai.runner and (porg.level>org.level or low_health(org)))
 end
 
 function low_health(org)
