@@ -5,6 +5,12 @@ __lua__
 --by neo_kg
 
 function _init()
+ poke(0x5f2e,1) --needed to be able to use custom palettes
+ poke(0x5f2d,0x1)
+ poke(0x5f2d,0x2)
+ custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
+ reset_pal()
+
  game_level=1 --tracks difficulty of the game and availability of resources
 
  max_orgs=15 --max qty of organisms
@@ -77,57 +83,10 @@ function _init()
 
 	game_init()
 end
-
-function _update() end
-
-function _draw() end
--->8
---menu state
-
-
--->8
---death state
-
-function death_init()
- time_death=0
- time_last=time()
- --_update=death_update()
- --_draw=death_draw()
-end
-
-function death_update()
- if ((time()-time_last)>1) then
-  time_death+=1
-  time_last=time()
- end
- if (time_death>=5 and btn(❎)) then
-  _init()
- end
-end
-
-function death_draw()
- fillp(▒)
- rectfill(0,0,127,127,5)
- if (time_death>=3) then
-  print_outl("game over",8,5,true,46,61)
- end
- if (time_death>=5) then
-  print_outl("press",7,5,true,28,80)
-  print_outl("❎",10,5,true,52,80)
-  print_outl("to restart",7,5,true,64,80)
- end 
-end
-
-
 -->8
 --game state
 
 function game_init()
-	poke(0x5f2e,1) --needed to be able to use custom palettes
- poke(0x5f2d,0x1)
- poke(0x5f2d,0x2)
-	custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
-	reset_pal()
 	_update=game_update
 	_draw=game_draw
 	
@@ -169,15 +128,13 @@ end
 
 function game_update()
 	
-	--keeps constant the ammount of
-	--ai organisms on the map
+	--spawns ai organisms on the map
 	if (time()%org_spawn_t==0 and
 	#level_orgs<max_orgs) then
 		create_aiorg()
 	end
 	
-	--keeps constant the ammount of
-	--org. matter on the map
+	--spawns organic matter on the map
 	if (time()%mat_spawn_t==0 and
 	#level_matter<max_matter) then
 		create_matter()
@@ -236,8 +193,37 @@ function game_draw()
  if (porg.dead) death_draw()
 end
 -->8
---game over state
+--game over/death state
 
+function death_init()
+ time_death=0
+ time_last=time()
+ --_update=death_update()
+ --_draw=death_draw()
+end
+
+function death_update()
+ if ((time()-time_last)>1) then
+  time_death+=1
+  time_last=time()
+ end
+ if (time_death>=5 and btn(❎)) then
+  _init()
+ end
+end
+
+function death_draw()
+ fillp(▒)
+ rectfill(0,0,127,127,5)
+ if (time_death>=3) then
+  print_outl("game over",8,5,true,46,61)
+ end
+ if (time_death>=5) then
+  print_outl("press",7,5,true,28,80)
+  print_outl("❎",10,5,true,52,80)
+  print_outl("to restart",7,5,true,64,80)
+ end 
+end
 
 -->8
 --organism functions
@@ -342,55 +328,55 @@ function create_playerorg()
 	add(level_orgs,porg)
 end
 
-function upd_orgs()
-	for uorg in all(level_orgs) do
-		if (not uorg.dead) then
-			uorg.bnc_cdwn=min(bnc_cdwn,uorg.bnc_cdwn+1)
+-- function upd_orgs()
+-- 	for uorg in all(level_orgs) do
+-- 		if (not uorg.dead) then
+-- 			uorg.bnc_cdwn=min(bnc_cdwn,uorg.bnc_cdwn+1)
 			
-			if (uorg.player) then
-    if (time()>2) then
-     move_playerorg()
-     action_input()
-    end
+-- 			if (uorg.player) then
+--     if (time()>2) then
+--      move_playerorg()
+--      action_input()
+--     end
 
-				upd_anim(porg.anim)
-    n_amutations=#plyr.amutations --num of equipped active mutations
-    if (n_amutations>0) e_amutation=plyr.amutations[n_amutations] --currently equipped active mutation
+-- 				upd_anim(porg.anim)
+--     n_amutations=#plyr.amutations --num of equipped active mutations
+--     if (n_amutations>0) e_amutation=plyr.amutations[n_amutations] --currently equipped active mutation
     
-    if (time()%1==0) then
-     for mutation in all(plyr.amutations) do
-      if (mutation.c_cooldown<mutation.cooldown) then
-       mutation.c_cooldown+=1
-       if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
-        if (mutation.name=="intangible") intangible(false)
-        if (mutation.name=="cloak") cloak(false)
-       end
-      end
-     end
-    end
+--     if (time()%1==0) then
+--      for mutation in all(plyr.amutations) do
+--       if (mutation.c_cooldown<mutation.cooldown) then
+--        mutation.c_cooldown+=1
+--        if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
+--         if (mutation.name=="intangible") intangible(false)
+--         if (mutation.name=="cloak") cloak(false)
+--        end
+--       end
+--      end
+--     end
 
-    --collision with level pickups
-    for cpickup in all(level_pickups) do
-     if (check_coli_pickup(cpickup)) get_pickup(cpickup)
-    end
+--     --collision with level pickups
+--     for cpickup in all(level_pickups) do
+--      if (check_coli_pickup(cpickup)) get_pickup(cpickup)
+--     end
 
-    porg.flash_f_cdwn = min(dmg_f_cdwn,porg.flash_f_cdwn+1)
+--     porg.flash_f_cdwn = min(dmg_f_cdwn,porg.flash_f_cdwn+1)
 
-			else
-				move_aiorg(uorg)
-				upd_anim(uorg.anim)
-			end
+-- 			else
+-- 				move_aiorg(uorg)
+-- 				upd_anim(uorg.anim)
+-- 			end
 			
-			--collision with matter
-			for matter in all(level_matter) do
-				if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
-			end
+-- 			--collision with matter
+-- 			for matter in all(level_matter) do
+-- 				if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
+-- 			end
 
-   uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
-   uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
-		end
-	end
-end
+--    uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
+--    uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
+-- 		end
+-- 	end
+-- end
 
 function n_update_orgs()
 
@@ -445,109 +431,109 @@ function n_update_orgs()
 
 end
 
---consumes player movement
-function move_playerorg()
+-- --consumes player movement
+-- function move_playerorg()
  
- porg.dx*=org_fric
- porg.dy*=org_fric
- local stats=porg.stats
- local inc=stats.max_speed*stats.acc
+--  porg.dx*=org_fric
+--  porg.dy*=org_fric
+--  local stats=porg.stats
+--  local inc=stats.max_speed*stats.acc
 
- --movement input
- move_input()
+--  --movement input
+--  move_input()
 	
- porg.dx=mid(porg.dx,-stats.max_speed,stats.max_speed)
- porg.dy=mid(porg.dy,-stats.max_speed,stats.max_speed)
-	upd_dxdy(porg)
+--  porg.dx=mid(porg.dx,-stats.max_speed,stats.max_speed)
+--  porg.dy=mid(porg.dy,-stats.max_speed,stats.max_speed)
+-- 	upd_dxdy(porg)
 	
-	--collision with other organisms
-	for oorg in all(level_orgs) do
-		if (check_coli_orgs(porg,oorg)) then
-			if (rchance(0.80)) then
-				if (rchance(0.5)) then porg.dx=0	else	porg.dy=0	end
-			end
-   --if (porg.dx>=0.05 or porg.dy>=0.05) hit_org(porg,oorg)
-  end
-	end
+-- 	--collision with other organisms
+-- 	for oorg in all(level_orgs) do
+-- 		if (check_coli_orgs(porg,oorg)) then
+-- 			if (rchance(0.80)) then
+-- 				if (rchance(0.5)) then porg.dx=0	else	porg.dy=0	end
+-- 			end
+--    --if (porg.dx>=0.05 or porg.dy>=0.05) hit_org(porg,oorg)
+--   end
+-- 	end
 	
- normalize_move(porg)
- porg.x+=porg.dx
- porg.y+=porg.dy
+--  normalize_move(porg)
+--  porg.x+=porg.dx
+--  porg.y+=porg.dy
 	
-	fix_move_bounds(porg)
+-- 	fix_move_bounds(porg)
 
- upd_bg_objects()
+--  upd_bg_objects()
 	
-	--move trail
-	spawn_trail(porg)
-end
+-- 	--move trail
+-- 	spawn_trail(porg)
+-- end
 
---ai org movement
-function move_aiorg(org)
- local stats=org.stats
- org.dx*=org_fric
- org.dy*=org_fric
+-- --ai org movement
+-- function move_aiorg(org)
+--  local stats=org.stats
+--  org.dx*=org_fric
+--  org.dy*=org_fric
 
- --if should move with intent or randomly
- local active = 
-  (org.ai.chaser and org.level>=porg.level)
-  or
-  (org.ai.runner and porg.level>org.level)
+--  --if should move with intent or randomly
+--  local active = 
+--   (org.ai.chaser and org.level>=porg.level)
+--   or
+--   (org.ai.runner and porg.level>org.level)
 
- if active and sees_porg(org) and rchance(.75) then
-  local dire=(flee(org)) and -1 or 1
-  local at=atan2(porg.y-org.y,porg.x-org.x)
+--  if active and sees_porg(org) and rchance(.75) then
+--   local dire=(flee(org)) and -1 or 1
+--   local at=atan2(porg.y-org.y,porg.x-org.x)
 
-  at+=rnd(.15)-.075
+--   at+=rnd(.15)-.075
 
-  org.dx+=sin(at)*stats.acc*dire
-  org.dy+=cos(at)*stats.acc*dire
+--   org.dx+=sin(at)*stats.acc*dire
+--   org.dy+=cos(at)*stats.acc*dire
 
-  if (org.ai.dasher and rchance(.05)) dash_attack(org)
+--   if (org.ai.dasher and rchance(.05)) dash_attack(org)
 
- else
-  org.dx+=rndb(-stats.acc,stats.acc)
-  org.dy+=rndb(-stats.acc,stats.acc)
- end
+--  else
+--   org.dx+=rndb(-stats.acc,stats.acc)
+--   org.dy+=rndb(-stats.acc,stats.acc)
+--  end
 
- --constrain movement speed
- org.dx=mid(-stats.max_speed,org.dx,stats.max_speed)
- org.dy=mid(-stats.max_speed,org.dy,stats.max_speed)
- upd_dxdy(org)
+--  --constrain movement speed
+--  org.dx=mid(-stats.max_speed,org.dx,stats.max_speed)
+--  org.dy=mid(-stats.max_speed,org.dy,stats.max_speed)
+--  upd_dxdy(org)
 	
- --org collisions
-	for oorg in all(level_orgs) do
-  if (check_coli_orgs(org,oorg)) then
-   if rchance(0.3) then
-    if rchance(0.5) then
-     org.dx=-org.dx
-     upd_dxdy(org)
-     if (check_coli_orgs(org,oorg)) dn_flipreset(org)
-    else
-     org.dy=-org.dy
-     upd_dxdy(org)
-     if (check_coli_orgs(org,oorg)) dn_flipreset(org)
-    end
-   else
-    --org.dx,org.dy=0,0
-    org.dx,org.dy=org.dx*-1,org.dy*-1
-    upd_dxdy(org)
-   end
-   --change later to check
-   --difference of level and
-   --size
-   if (oorg.player and org.ai.chaser) then hit_org(org,oorg) else bump(org) end
-  end
- end
+--  --org collisions
+-- 	for oorg in all(level_orgs) do
+--   if (check_coli_orgs(org,oorg)) then
+--    if rchance(0.3) then
+--     if rchance(0.5) then
+--      org.dx=-org.dx
+--      upd_dxdy(org)
+--      if (check_coli_orgs(org,oorg)) dn_flipreset(org)
+--     else
+--      org.dy=-org.dy
+--      upd_dxdy(org)
+--      if (check_coli_orgs(org,oorg)) dn_flipreset(org)
+--     end
+--    else
+--     --org.dx,org.dy=0,0
+--     org.dx,org.dy=org.dx*-1,org.dy*-1
+--     upd_dxdy(org)
+--    end
+--    --change later to check
+--    --difference of level and
+--    --size
+--    if (oorg.player and org.ai.chaser) then hit_org(org,oorg) else bump(org) end
+--   end
+--  end
 	
- normalize_move(org)
- org.x+=org.dx
- org.y+=org.dy
-	fix_move_bounds(org)
+--  normalize_move(org)
+--  org.x+=org.dx
+--  org.y+=org.dy
+-- 	fix_move_bounds(org)
 	
-	--move trail
-	spawn_trail(org)
-end
+-- 	--move trail
+-- 	spawn_trail(org)
+-- end
 
 --move all orgs, with collision handling
 function move_orgs()
@@ -606,9 +592,9 @@ function move_orgs()
 
    if (org_a.player) then --player-side collision handling
     if rchance(0.8) then
-     --if rchance(0.5) then porg.dx=0 else porg.dy=0 end
+     if rchance(0.5) then porg.dx=0 else porg.dy=0 end
     end
-    if (porg.dx>=0.05 or porg.dy>=0.05) hit_org(porg,corg_b)
+    if (abs(porg.dx)>=0.1 or abs(porg.dy)>=0.1) hit_org(porg,corg_b)
    
    else --ai-side collision handling
     if rchance(0.3) then --try to reverse direction if colided
@@ -627,7 +613,7 @@ function move_orgs()
      org_a.dy*=-1
      upd_dxdy(org_a)
     end
-    if (corg_b.player and org_a.ai.chaser) then hit_org(org_a,corg_b) else bump(org_a) end
+    if (corg_b.player and org_a.ai.chaser and sees_porg(org_a)) then hit_org(org_a,corg_b) else bump(org_a) end
    end
   end
 
@@ -635,7 +621,8 @@ function move_orgs()
   org_a.x+=org_a.dx
   org_a.y+=org_a.dy
   fix_move_bounds(org_a)
-  spawn_trail(org_a) --spawns movement trail particles
+  if (is_inscreen(org_a)) spawn_trail(org_a) --spawns movement trail particles
+  --spawn_trail(org_a)
  end
 
  upd_bg_objects() --updates background objects positions
@@ -960,7 +947,7 @@ end
 --drawing orgs
 function draw_orgs()
 	for org in all(level_orgs) do
-		if (not org.dead) then
+		if (not org.dead and is_inscreen(org)) then
    --recolor sprites
    set_org_pal(org)
 
@@ -1310,11 +1297,9 @@ function draw_hud()
 
   if (e_amutation.c_cooldown<e_amutation.cooldown) then
    fillp(▤)
-   palt(0,false)
    palt(5,true)
    ovalfill(106,106+hud_btm,124,124+hud_btm,0)
-   palt()
-   fillp()
+   palt()fillp()
   end
  end
 
@@ -1386,8 +1371,9 @@ function upd_anim(anim)
  end
  if (anim.sx>=(anim.stx+(anim.sw*(anim.frames-1))+1)) then anim.sx=anim.stx end
 end
+
 -->8
---fx functions
+--gfx functions
 dither = split("0x0000.8,0x8000.8,0x8020.8,0xa020.8,0xa0a0.8,0xa4a0.8,0xa4a1.8,0xa5a1.8,0xa5a5.8,0xe5a5.8,0xe5b5.8,0xf5b5.8,0xf5f5.8,0xfdf5.8,0xfdf7.8,0xfff7.8,0xffff.8,0xffff.8",",")
 ffade_table=split("0,0,0,0,0,0,0,0,0,0,0,0,0,0,0/1,1,129,129,129,129,129,129,129,129,0,0,0,0,0/2,2,2,130,130,130,130,130,128,128,128,128,128,0,0/3,3,3,131,131,131,131,129,129,129,129,129,0,0,0/4,4,132,132,132,132,132,132,130,128,128,128,128,0,0/129,129,129,129,129,129,129,0,0,0,0,0,0,0,0/6,6,134,13,13,13,141,5,5,5,133,130,128,128,0/7,6,6,6,134,134,134,134,5,5,5,133,130,128,0/8,8,136,136,136,136,132,132,132,130,128,128,128,128,0/9,9,9,4,4,4,4,132,132,132,128,128,128,128,0/10,10,138,138,138,4,4,4,132,132,133,128,128,128,0/11,139,139,139,139,3,3,3,3,129,129,129,0,0,0/12,12,12,140,140,140,140,131,131,131,1,129,129,129,0/13,13,141,141,5,5,5,133,133,130,129,129,128,128,0/14,14,14,134,134,141,141,2,2,133,130,130,128,128,0/15,143,143,134,134,134,134,5,5,5,133,133,128,128,0","/")
 cam_trans_spd=0.07
@@ -1705,12 +1691,9 @@ end
 
 --get corresponding color table from color number
 function get_clr_tbl(col)
- local lc_table={}
- if (col==1) lc_table={14,8,2,5}
- if (col==2) lc_table={12,13,1,5}
- if (col==3) lc_table={10,9,4,2}
- if (col==4) lc_table={11,3,1,5}
- return lc_table
+ local c_tables_src="14,8,2,5/12,13,1,5/10,9,4,2/11,3,1,5"
+ local c_tables=split(c_tables_src,"/")
+ return split(c_tables[col])
 end
 
 --sets org's sprite list from size level
@@ -1766,8 +1749,7 @@ function game_background()
    end
   end
  end
- camera()
- fillp()
+ camera()fillp()
 end
 
 --moves bg objects for parallax effect
@@ -1785,11 +1767,17 @@ end
 
 --checks if the player has moved outside of the deadzone
 function camera_out()
- local c_dx=abs(((porg.x+(porg.gfx.sz_nms[1]/2))-64)-cam_x)
- local c_dy=abs(((porg.y+(porg.gfx.sz_nms[1]/2))-64)-cam_y)
+ local c_dx=abs(((porg.x+get_org_radius(porg))-64)-cam_x)
+ local c_dy=abs(((porg.y+get_org_radius(porg))-64)-cam_y)
  local dist_sqr=abs(c_dx*c_dx)+abs(c_dy*c_dy)
  local dist=abs(sqrt(dist_sqr))
  return dist>=40
+end
+
+--checks if the org is inside of camera view
+function is_inscreen(org)
+ local cx,cy = get_org_center(org)
+ return rect_circ_colis(cam_x,cam_y,127,127,cx,cy,get_org_radius(org),128)
 end
 -->8
 
@@ -1800,9 +1788,7 @@ end
 
 function rndb(low,high)
 	local rndv=rnd((high+0.0001)-low)+low
-	if (rndv>high) then rndv=high end
-	if (rndv<low) then rndv=low end
-	return rndv
+ return mid(low,rndv,high)
 end
 
 function rchance(percent)
@@ -1851,7 +1837,7 @@ function cir_cir_colis(ax,ay,ar,bx,by,br,max_dist)
  if (dx>max_dist or dy>max_dist) return false
  dx = mid(dx,0,180)
  dy = mid(dy,0,180)
- return (abs((abs(dx*dx)+abs(dy*dy)))) <= (rsum*rsum)
+ return (abs(dx*dx+dy*dy)) <= (rsum*rsum)
 end
 
 --calculates collision between a circle and a rectangle
@@ -1859,7 +1845,7 @@ function rect_circ_colis(rect_x,rect_y,rect_w,rect_h,cir_x,cir_y,cir_r,max_dist)
  local mx,my = mid(cir_x,rect_x,rect_x+rect_w),mid(cir_y,rect_y,rect_y+rect_h)
  local dx,dy = abs(cir_x-mx),abs(cir_y-my)
  if (dx>max_dist or dy>max_dist) return false
- return (abs((abs(dx*dx)+abs(dy*dy)))) <= cir_r*cir_r
+ return (abs(dx*dx+dy*dy)) <= cir_r*cir_r
 end
 
 --generate a random alfanumerical id with the specified length
@@ -1940,6 +1926,11 @@ function get_org_center(org)
  return cx,cy
 end
 
+function get_org_radius(org)
+ return org.gfx.sz_nms[1]/2
+end
+
+--replace this later to return length of vector instead!
 function get_org_cspeed(org)
  return org.dx+org.dy
 end
