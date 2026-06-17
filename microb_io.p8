@@ -3,11 +3,14 @@ version 43
 __lua__
 --microb.io
 --by neo_kg
+--main game cart
 
 function _init()
  poke(0x5f2e,1) --needed to be able to use custom palettes
  poke(0x5f2d,0x1)
  poke(0x5f2d,0x2)
+ cartdata("microb_io") --cartdata id to store saved data
+
  custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
  reset_pal()
 
@@ -62,16 +65,19 @@ function _init()
  prev_mgoal,mmeter_cur=0,0,0
  heal_p_goal=0.25 --in percentage
 
+ evolve_ready = false
+ evolve_time = 0
+
  level_orgs={}
  level_matter={}
  level_pickups={}
- level_collisions={}
 
  bg_objects={}
  hud_top=-37
  hud_btm=700
  hud_lft=-70
  hud_rgt=60
+ evo_hud_top=-37
  used_mut_textc=45
  used_mut_text=""
  x_pressed=false
@@ -82,6 +88,14 @@ function _init()
  hud_fx={} --effects that go over the hud
 
 	game_init()
+end
+
+function load_game()
+
+end
+
+function save_game()
+ 
 end
 -->8
 --game state
@@ -160,6 +174,14 @@ function game_update()
  hud_rgt=mid(hud_rgt-1,0,60)
  used_mut_textc=mid(used_mut_textc+1,0,45)
 
+ if (evolve_ready) then
+  evo_hud_top = min(0,evo_hud_top+0.7)
+  if (time()%1==0) then
+   evolve_time = max(0,evolve_time-1)
+   if (evolve_time<=0) evolve()
+  end
+ end
+
  if (porg.dead) death_update()
 end
 
@@ -192,6 +214,7 @@ function game_draw()
 
  if (porg.dead) death_draw()
 end
+
 -->8
 --game over/death state
 
@@ -223,6 +246,21 @@ function death_draw()
   print_outl("❎",10,5,true,52,80)
   print_outl("to restart",7,5,true,64,80)
  end 
+end
+
+-->8
+--evolve transition state
+
+function evolve_update()
+ --draw evolution transition
+ --stop sounds on all channels
+ --play evolution music
+ --if (time())
+ --load evolution cart
+end
+
+function evolve_draw()
+ --draw evolution transition
 end
 
 -->8
@@ -380,13 +418,13 @@ end
 
 function n_update_orgs()
 
- cor_move_f = cocreate(move_orgs)
+ cor_move = cocreate(move_orgs)
   
- coresume(cor_move_f)
+ coresume(cor_move)
 
  check_all_org_colis()
 
- coresume(cor_move_f)
+ coresume(cor_move)
 
  for uorg in all(level_orgs) do
   if (not uorg.dead) then
@@ -411,24 +449,18 @@ function n_update_orgs()
     n_amutations=#plyr.amutations --num of equipped active mutations
     if (n_amutations>0) e_amutation=plyr.amutations[n_amutations] --currently equipped active mutation
     
-    if (time()%1==0) then
-     for mutation in all(plyr.amutations) do
-      if (mutation.c_cooldown<mutation.cooldown) then
-       mutation.c_cooldown+=1
-       if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
-        if (mutation.name=="intangible") intangible(false)
-        if (mutation.name=="cloak") cloak(false)
-       end
+    for mutation in all(plyr.amutations) do
+     if (time()%1==0 and mutation.c_cooldown<mutation.cooldown) then
+      mutation.c_cooldown+=1
+      if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
+       if (mutation.name=="intangible") intangible(false)
+       if (mutation.name=="cloak") cloak(false)
       end
      end
     end
-
-    action_input()
    end
-
   end
  end
-
 end
 
 -- --consumes player movement
@@ -549,6 +581,7 @@ function move_orgs()
 
   if (morg.player) then --player movement
    move_input()
+   action_input() --action buttons
 
   else --ai movement
    --if should move with intent or randomly
@@ -561,7 +594,7 @@ function move_orgs()
     local dire=(flee(morg)) and -1 or 1
     local at=atan2(porg.y-morg.y,porg.x-morg.x)
 
-    at+=rnd(0.15)-0.075
+    at+=rnd(0.15)-0.075 --random variation to movement
 
     morg.dx+=sin(at)*stats.acc*dire
     morg.dy+=cos(at)*stats.acc*dire
@@ -663,13 +696,6 @@ function action_input()
  end
 end
 
-function dn_flipreset(org)
-	org.dx=-org.dx
-	org.dy=-org.dy
-	org.nx=org.x+org.dx
- org.ny=org.y+org.dy
-end
-
 --change later to take size into account instead of level?
 function oorg_strngr(org)
  return (org.ai.runner and porg.level>org.level)
@@ -739,15 +765,6 @@ function check_coli_mat(org,matter)
  end 
 end
 
---globally checks all org-matter collisions
-function check_all_mat_colis()
- local orgs_l=level_orgs
- local matt_l=level_matter
-
- --delete matter from evalued list when collision detected
-end
---broadcast collision events to orgs
-
 --check collision between player org and pickup
 function check_coli_pickup(pickup)
  if (porg.intangible) then
@@ -813,6 +830,11 @@ function level_up()
   porg.x-=1
   porg.y-=1
  end
+
+ if (porg.level%10==0) then --every ten levels
+  evolve_ready = true
+ end
+
  sfx(32) --level up
 
  set_org_anim_sprites(porg)
@@ -1023,6 +1045,7 @@ function bump(org)
 		org.bnc_cdwn=0
 	end
 end
+
 -->8
 --gene and mutation functions
 
@@ -1084,6 +1107,8 @@ function use_ability()
   if (e_amutation.c_cooldown>=e_amutation.cooldown) then
    if (mname=="dash escape") dash_escape(porg)
    if (mname=="dash attack") dash_attack(porg)
+   if (mname=="spore burst") burst(porg)
+   if (mname=="pressure") pressure(true)
    if (mname=="intangible") intangible(true)
    if (mname=="cloak") cloak(true)
    e_amutation.c_cooldown=0
@@ -1109,28 +1134,34 @@ function dash_escape(org)
  sfx(14) --dash escape
 end
 
-function intangible(activate)
- porg.intangible=activate
+function burst(org)
+
+ --bigger explosion here!
+ --explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
+end
+
+function pressure(activate)
+ porg.pressure = activate
+ --sfx: pressure activate or deactivate
+ if (activate) then sfx(30) else sfx(31) end
  local cx,cy=get_org_center(porg)
- if (activate) then
-  explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
-  sfx(30) --intangibility activate
- else
-  explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
-  sfx(31) --intangibility deactivate
- end
+ --explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
+end
+
+function intangible(activate)
+ porg.intangible = activate
+ --sfx: intangibility activate or deactivate
+ if (activate) then sfx(30) else sfx(31) end
+ local cx,cy=get_org_center(porg)
+ explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
 end
 
 function cloak(activate)
- porg.cloaked=activate
+ porg.cloaked = activate
+ --sfx: cloak activate or deactivate
+ if (activate) then sfx(30) else sfx(31) end
  local cx,cy=get_org_center(porg)
- if (activate) then
-  explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
-  sfx(30) --cloak activate
- else
-  explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
-  sfx(31) --cloak deactivate
- end
+ explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
 end
 
 function get_dash_end(org,max_distance)
@@ -1140,8 +1171,16 @@ function get_dash_end(org,max_distance)
  return dash_endx,dash_endy,ndx,ndy
 end
 
+--called when player survived untill evolution timer
+--ran out, saves the game, starts the transition
+function evolve()
+ _update = evolve_update()
+ save_game()
+end
+
 -->8
 --org. matter functions
+
 function make_matter(x,y,size,qty)
 	local nmatter={
 		x=x,y=y,
@@ -1175,6 +1214,7 @@ function draw_matter()
   sspr(sx,sy,sd,sd,dmatter.x-uc,dmatter.y-uc)
 	end
 end
+
 -->8
 --pickups
 
@@ -1238,8 +1278,10 @@ function get_pickup(pickup)
 
  del(level_pickups,pickup)
 end
+
 -->8
 --ui functions
+
 function draw_hud()
 
  --health meter
@@ -1323,6 +1365,13 @@ function draw_hud()
  if (used_mut_textc<45) then
   local rx = 97-(#used_mut_text*4)
   print_outl(used_mut_text,7,1,true,rx,109)
+ end
+
+ --evolution timer
+ if (evolve_ready) then
+  local m = flr(evolve_time/60)
+  local s = flr(evolve_time%60)
+  print(pad_number(m,2,false)..":"..pad_number(s,2,false)) 
  end
 end
 
@@ -1443,7 +1492,6 @@ function draw_debug_camera()
  line(cx,cy,cx+cx_target,cy+cy_target,10)
  line(cx,cy,cx+cx_dif,cy+cy_dif,9)
  pset(cam_x+62,cam_y+62,11)
- --line(cx,cy,)
 end
 
 function fade(fi)
@@ -1779,9 +1827,10 @@ function is_inscreen(org)
  local cx,cy = get_org_center(org)
  return rect_circ_colis(cam_x,cam_y,127,127,cx,cy,get_org_radius(org),128)
 end
--->8
 
+-->8
 --auxiliar functions
+
 function rndb_f(low,high)
 	return flr(rnd(high-low+1)+low)
 end
@@ -1851,7 +1900,6 @@ end
 --generate a random alfanumerical id with the specified length
 function random_id(length)
  local nid=""
- --local charas=unpack(split("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9"))
  local charas=split("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9")
  if (length<=0) do return nid end
  for i=1,length do
@@ -1893,6 +1941,13 @@ function upd_dxdy(org)
  org.ny=org.y+org.dy
 end
 
+function dn_flipreset(org)
+ org.dx=-org.dx
+ org.dy=-org.dy
+ org.nx=org.x+org.dx
+ org.ny=org.y+org.dy
+end
+
 --converts a number from an interval to another
 function map_range(in_value,in_min,in_max,out_min,out_max,in_bounds)
  local value=((in_value-in_min)/(in_max-in_min))*(out_max-out_min)+out_min
@@ -1908,7 +1963,7 @@ function map_range(in_value,in_min,in_max,out_min,out_max,in_bounds)
  end
 end
 
---pads out a number adding 0's to either side of its
+--pads out a number adding 0's to either side of it
 function pad_number(num,length,right)
  if (#tostr(num)>=length) return num
  if (right) then
@@ -1939,7 +1994,6 @@ function read_args(str)
  return unpack(split(str))
 end
 
--->8
 __gfx__
 00000000000e0e000000000000e00000000000d666dddd66d00baba7dddd007000000770770007770000000000c0000000880000000c00000002222222000000
 000000000e888800000000e000e00ee0000000666d6666d66d0bbbb7d17d00700000788daad07fff40000000000cc000880a88000cca00000222222222220000
