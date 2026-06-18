@@ -71,7 +71,7 @@ function _init()
 
  evolve_ready = false
  evolve_time = 0
- time_t_evolve = 5
+ time_t_evolve = 65
  eval_time = 0
 
  level_orgs={}
@@ -101,7 +101,7 @@ function load_game()
 end
 
 function save_game()
- 
+ --if (dget(0)==0) dset(0,1)
 end
 -->8
 --game state
@@ -260,7 +260,6 @@ function evolve_update()
  --draw evolution transition
  --if (time())
  --load evolution cart
- eval_time=time()
 end
 
 flipflop = false
@@ -352,6 +351,11 @@ function create_playerorg()
  set_org_stats(porg)
  set_org_anim_sprites(porg)
  porg.health=porg.stats.max_health
+ porg.states = {
+  false, --intangible
+  false, --cloaked
+  false --pressure
+ }
  porg.intangible=false
  porg.cloaked=false
 
@@ -373,56 +377,6 @@ function create_playerorg()
 
 	add(level_orgs,porg)
 end
-
--- function upd_orgs()
--- 	for uorg in all(level_orgs) do
--- 		if (not uorg.dead) then
--- 			uorg.bnc_cdwn=min(bnc_cdwn,uorg.bnc_cdwn+1)
-			
--- 			if (uorg.player) then
---     if (time()>2) then
---      move_playerorg()
---      action_input()
---     end
-
--- 				upd_anim(porg.anim)
---     n_amutations=#plyr.amutations --num of equipped active mutations
---     if (n_amutations>0) e_amutation=plyr.amutations[n_amutations] --currently equipped active mutation
-    
---     if (time()%1==0) then
---      for mutation in all(plyr.amutations) do
---       if (mutation.c_cooldown<mutation.cooldown) then
---        mutation.c_cooldown+=1
---        if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
---         if (mutation.name=="intangible") intangible(false)
---         if (mutation.name=="cloak") cloak(false)
---        end
---       end
---      end
---     end
-
---     --collision with level pickups
---     for cpickup in all(level_pickups) do
---      if (check_coli_pickup(cpickup)) get_pickup(cpickup)
---     end
-
---     porg.flash_f_cdwn = min(dmg_f_cdwn,porg.flash_f_cdwn+1)
-
--- 			else
--- 				move_aiorg(uorg)
--- 				upd_anim(uorg.anim)
--- 			end
-			
--- 			--collision with matter
--- 			for matter in all(level_matter) do
--- 				if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
--- 			end
-
---    uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
---    uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
--- 		end
--- 	end
--- end
 
 function n_update_orgs()
 
@@ -470,110 +424,6 @@ function n_update_orgs()
   end
  end
 end
-
--- --consumes player movement
--- function move_playerorg()
- 
---  porg.dx*=org_fric
---  porg.dy*=org_fric
---  local stats=porg.stats
---  local inc=stats.max_speed*stats.acc
-
---  --movement input
---  move_input()
-	
---  porg.dx=mid(porg.dx,-stats.max_speed,stats.max_speed)
---  porg.dy=mid(porg.dy,-stats.max_speed,stats.max_speed)
--- 	upd_dxdy(porg)
-	
--- 	--collision with other organisms
--- 	for oorg in all(level_orgs) do
--- 		if (check_coli_orgs(porg,oorg)) then
--- 			if (rchance(0.80)) then
--- 				if (rchance(0.5)) then porg.dx=0	else	porg.dy=0	end
--- 			end
---    --if (porg.dx>=0.05 or porg.dy>=0.05) hit_org(porg,oorg)
---   end
--- 	end
-	
---  normalize_move(porg)
---  porg.x+=porg.dx
---  porg.y+=porg.dy
-	
--- 	fix_move_bounds(porg)
-
---  upd_bg_objects()
-	
--- 	--move trail
--- 	spawn_trail(porg)
--- end
-
--- --ai org movement
--- function move_aiorg(org)
---  local stats=org.stats
---  org.dx*=org_fric
---  org.dy*=org_fric
-
---  --if should move with intent or randomly
---  local active = 
---   (org.ai.chaser and org.level>=porg.level)
---   or
---   (org.ai.runner and porg.level>org.level)
-
---  if active and sees_porg(org) and rchance(.75) then
---   local dire=(flee(org)) and -1 or 1
---   local at=atan2(porg.y-org.y,porg.x-org.x)
-
---   at+=rnd(.15)-.075
-
---   org.dx+=sin(at)*stats.acc*dire
---   org.dy+=cos(at)*stats.acc*dire
-
---   if (org.ai.dasher and rchance(.05)) dash_attack(org)
-
---  else
---   org.dx+=rndb(-stats.acc,stats.acc)
---   org.dy+=rndb(-stats.acc,stats.acc)
---  end
-
---  --constrain movement speed
---  org.dx=mid(-stats.max_speed,org.dx,stats.max_speed)
---  org.dy=mid(-stats.max_speed,org.dy,stats.max_speed)
---  upd_dxdy(org)
-	
---  --org collisions
--- 	for oorg in all(level_orgs) do
---   if (check_coli_orgs(org,oorg)) then
---    if rchance(0.3) then
---     if rchance(0.5) then
---      org.dx=-org.dx
---      upd_dxdy(org)
---      if (check_coli_orgs(org,oorg)) dn_flipreset(org)
---     else
---      org.dy=-org.dy
---      upd_dxdy(org)
---      if (check_coli_orgs(org,oorg)) dn_flipreset(org)
---     end
---    else
---     --org.dx,org.dy=0,0
---     org.dx,org.dy=org.dx*-1,org.dy*-1
---     upd_dxdy(org)
---    end
---    --change later to check
---    --difference of level and
---    --size
---    if (oorg.player and org.ai.chaser) then hit_org(org,oorg) else bump(org) end
---   end
---  end
-	
---  normalize_move(org)
---  org.x+=org.dx
---  org.y+=org.dy
--- 	fix_move_bounds(org)
-	
--- 	--move trail
--- 	spawn_trail(org)
--- end
 
 --move all orgs, with collision handling
 function move_orgs()
@@ -861,7 +711,6 @@ end
 function set_org_stats(org)
  --set base stats first
  local stats={}
- --local upd_hlt,upd_atk,upd_def,upd_spe,upd_reg --base stats
 
  --base stats
  local upd_stats={}
@@ -875,13 +724,6 @@ function set_org_stats(org)
  --[3] defense
  --[4] max speed
  --[5] regenration
-
- -- upd_hlt=flr(10+(org.level*0.75))
- -- upd_atk=flr(1.7+org.level/3)
- -- upd_def=flr(0.8+org.level/3)
- -- upd_spe=min(6,2+(org.level/10)*0.5)
- -- upd_reg=flr(((org.level/5)*0.2),0.1)
-
  upd_stats[1]=flr(10+(org.level*0.75)) --max health
  upd_stats[2]=flr(1.7+org.level/3) --attack
  upd_stats[3]=flr(0.8+org.level/3) --defense

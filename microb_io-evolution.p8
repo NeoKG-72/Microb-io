@@ -3,6 +3,30 @@ version 43
 __lua__
 --microb-io: evolution screen
 --by neo_kg
+
+function _init()
+	poke(0x5f2e,1) --needed to be able to use custom palettes
+ poke(0x5f2d,0x1)
+ poke(0x5f2d,0x2)
+ cartdata("microb_io") --cartdata id to store saved data
+end
+
+function _update()
+
+end
+
+function _draw()
+	 
+end
+
+function load_game()
+
+end
+
+function save_game()
+	
+end
+
 __gfx__
 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
