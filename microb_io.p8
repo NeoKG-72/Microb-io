@@ -5,6 +5,9 @@ __lua__
 --by neo_kg
 --main game cart
 
+genes_data={}
+mutations_data={}
+
 function _init()
  poke(0x5f2e,1) --needed to be able to use custom palettes
  poke(0x5f2d,0x1)
@@ -34,6 +37,7 @@ function _init()
  dmg_f_cdwn=5
  dmg_cdwn=45
  bnc_cdwn=15
+ fade_i=0
 
  org_fric=0.85
 
@@ -67,6 +71,8 @@ function _init()
 
  evolve_ready = false
  evolve_time = 0
+ time_t_evolve = 5
+ eval_time = 0
 
  level_orgs={}
  level_matter={}
@@ -175,14 +181,15 @@ function game_update()
  used_mut_textc=mid(used_mut_textc+1,0,45)
 
  if (evolve_ready) then
-  evo_hud_top = min(0,evo_hud_top+0.7)
+  evo_hud_top = mid(0,evo_hud_top+0.7,-37)
   if (time()%1==0) then
-   evolve_time = max(0,evolve_time-1)
+   evolve_time = mid(0,evolve_time-1,time_t_evolve)
    if (evolve_time<=0) evolve()
   end
  end
 
  if (porg.dead) death_update()
+
 end
 
 function game_draw()
@@ -202,15 +209,13 @@ function game_draw()
  draw_orgs()
  draw_fx(level_fx_top)
 
- draw_debug_camera()
-
  camera()
 
  if (not porg.dead) draw_hud()
  draw_fx(hud_fx)
 
- print("dx:"..porg.dx,20,20,8)
- print("dy:"..porg.dy,20,27,8)
+ if (evolve_ready and evolve_time<=0) evolve_draw()
+ --evolve_draw()
 
  if (porg.dead) death_draw()
 end
@@ -253,14 +258,17 @@ end
 
 function evolve_update()
  --draw evolution transition
- --stop sounds on all channels
- --play evolution music
  --if (time())
  --load evolution cart
+ eval_time=time()
 end
 
+flipflop = false
 function evolve_draw()
  --draw evolution transition
+
+ fade_i=mid(0,fade_i+1,16)
+ fade(fade_i)
 end
 
 -->8
@@ -661,7 +669,6 @@ function move_orgs()
  upd_bg_objects() --updates background objects positions
 end
 
-fi=0
 --consumes player movement input
 function move_input()
  local stats=porg.stats
@@ -679,9 +686,7 @@ end
 function action_input()
  if(time()>2) then
   if (btnp(❎)) then
-   --level_up()
-   --fi+=1
-   --fade(fi)
+   level_up()
    x_pressed=true
    cycle_ability()
   else
@@ -787,7 +792,7 @@ function eat_matter(org,matter)
 	else
 		sfx(10) --ai eat sfx
 	end
- explosion(level_fx_btm,matter.x,matter.y,1,false,true,{15},3,15)
+ explosion(level_fx_btm,matter.x,matter.y,1,false,0,{15},3,15)
 	del(level_matter,matter)
 end
 
@@ -814,25 +819,22 @@ function level_up()
  
  porg.flash_f_cdwn=0
  local cx,cy=get_org_center(porg)
- explosion(level_fx_top,cx,cy,(porg.gfx.sz_nms[1]/2)-3,false,false,{10,11,8,12},8,20)
+ explosion(level_fx_top,cx,cy,(porg.gfx.sz_nms[1]/2)-3,false,1,{10,11,8,12},8,20)
  add_sprfx(level_fx_top,cx-18,cy-15,read_args("30,0,-.2,0,68,25,39,5,1"))
 
- if (porg.level%9==0) then
-  porg.sz_lvl=9
-  porg.x-=1
-  porg.y-=1
- elseif (porg.level%9==1) then
-  porg.x+=8
-  porg.y+=8
-  porg.sz_lvl=1
- else
-  porg.sz_lvl=porg.level%9
-  porg.x-=1
-  porg.y-=1
- end
-
- if (porg.level%10==0) then --every ten levels
-  evolve_ready = true
+ if (not evolve_ready) then
+  if (porg.level%10==0) then --every ten levels
+   evolve_ready = true
+   evolve_time = time_t_evolve
+  elseif (porg.level%9==0) then
+   porg.sz_lvl=9
+   porg.x-=1
+   porg.y-=1
+  else
+   porg.sz_lvl=porg.level%9
+   porg.x-=1
+   porg.y-=1
+  end
  end
 
  sfx(32) --level up
@@ -960,7 +962,7 @@ function org_death(org)
 		add(level_matter,nmatter)
 	end
 
- explosion(level_fx_btm,orgcx,orgcy,org.sz_lvl,false,true,org.gfx.c_table,5)
+ explosion(level_fx_btm,orgcx,orgcy,org.sz_lvl,false,1,org.gfx.c_table,5)
  add_sprfx(level_fx_top,orgcx-2,org.y-3,read_args("30,0,-.1,0,0,78,6,6,5"))
 
 	del(level_orgs,org)
@@ -1040,7 +1042,7 @@ end
 
 --when collision occurs but nothing can happen
 function bump(org)
-	if (org.bnc_cdwn>=bnc_cdwn) then
+	if (org.bnc_cdwn>=bnc_cdwn and is_inscreen(org)) then
 		sfx(12) --bumping sound
 		org.bnc_cdwn=0
 	end
@@ -1153,7 +1155,7 @@ function intangible(activate)
  --sfx: intangibility activate or deactivate
  if (activate) then sfx(30) else sfx(31) end
  local cx,cy=get_org_center(porg)
- explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
+ explosion(level_fx_top,cx,cy,3,false,1,porg.gfx.c_table,6,15)
 end
 
 function cloak(activate)
@@ -1161,7 +1163,7 @@ function cloak(activate)
  --sfx: cloak activate or deactivate
  if (activate) then sfx(30) else sfx(31) end
  local cx,cy=get_org_center(porg)
- explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
+ explosion(level_fx_top,cx,cy,3,false,1,porg.gfx.c_table,6,15)
 end
 
 function get_dash_end(org,max_distance)
@@ -1174,6 +1176,8 @@ end
 --called when player survived untill evolution timer
 --ran out, saves the game, starts the transition
 function evolve()
+ sfx(-1) --stop sounds on all channels
+ sfx(33) --play evolution music
  _update = evolve_update()
  save_game()
 end
@@ -1261,7 +1265,7 @@ function get_pickup(pickup)
   plyr.score+=flr(matter_goal/12)
   upd_lvlup_goal()
   sfx(23) --health pickup sfx
-  explosion(level_fx_top,pickup.x,pickup.y,2,false,true,pickup.c_table,6,22)
+  explosion(level_fx_top,pickup.x,pickup.y,2,false,0,pickup.c_table,6,22)
   add_sprfx(level_fx_top,pickup.x-10,pickup.y-7,read_args("30,0,-.2,0,68,15,26,5,1"))
  --nucleos pickup
  elseif (pickup.ptype==2) then
@@ -1272,7 +1276,7 @@ function get_pickup(pickup)
   plyr.score+=flr(matter_goal/7)
   upd_lvlup_goal()
   sfx(27) --nucleo pickup sfx
-  explosion(level_fx_top,pickup.x,pickup.y,2,false,true,pickup.c_table,8,22)
+  explosion(level_fx_top,pickup.x,pickup.y,2,false,0,pickup.c_table,8,22)
   add_sprfx(level_fx_top,pickup.x-12,pickup.y-7,read_args("30,0,-.2,0,68,20,31,5,1"))
  end
 
@@ -1292,6 +1296,17 @@ function draw_hud()
  local dmg_val=map_range(porg.stats.max_health-porg.health,0,porg.stats.max_health,dmg_miny,dmg_maxy,true)
  rectfill(3,dmg_miny+hud_top,21,dmg_val+hud_top,5)
  if (low_health(porg)) outl_spr_d(51,21,11,11,1,7,6+hud_top,false)
+
+ --evolution timer
+ if (evolve_ready) then
+  hud_sspr("55,0,2,21,104,0",4)
+  hud_sspr("58,0,2,21,127,0",4)
+  sspr(57,0,1,21,106,0+evo_hud_top,21,21)
+  hud_sspr("90,0,18,7,108,2",4)
+  local m = flr(evolve_time/60)
+  local s = flr(evolve_time%60)
+  print(pad_number(m,2,false)..":"..pad_number(s,2,false),107,13+evo_hud_top,10) 
+ end
 
  --top section
  hud_sspr("0,85,26,27,0,0",0)
@@ -1366,21 +1381,15 @@ function draw_hud()
   local rx = 97-(#used_mut_text*4)
   print_outl(used_mut_text,7,1,true,rx,109)
  end
-
- --evolution timer
- if (evolve_ready) then
-  local m = flr(evolve_time/60)
-  local s = flr(evolve_time%60)
-  print(pad_number(m,2,false)..":"..pad_number(s,2,false)) 
- end
 end
 
-function hud_sspr(params,direction) --direction [0]:top [1]:bottom [2]:left [3]:right
+function hud_sspr(params,direction) --direction [0]:top [1]:bottom [2]:left [3]:right [4]:evolution timer
  local xmod,ymod=0,0
  if (direction==0) ymod=hud_top
  if (direction==1) ymod=hud_btm
  if (direction==2) xmod=hud_lft
  if (direction==3) xmod=hud_rgt
+ if (direction==4) ymod=evo_hud_top
  local n_params=split(params)
  sspr(n_params[1],n_params[2],n_params[3],n_params[4],n_params[5]+xmod,n_params[6]+ymod)
 end
@@ -1524,7 +1533,8 @@ function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,oval,fill,c_table)
   txt=false,
   oval=oval,
 		r=r,
-  fill=fill, --wether it is a filled circle or a hollow one
+  --fill=fill, --wether it is a filled circle or a hollow one
+  fill=fill, --0: filled, 1: checkered, 2: hollow
 		c=0,
 		c_table=c_table
 	}
@@ -1595,22 +1605,23 @@ function draw_fx(fx_table)
  		if fx.r<=1 then
  			pset(fx.x,fx.y,fx.c)
  		else
+    if (fx.fill==1) fillp(▒)
     if (fx.oval) then
-     if (fx.fill) then
+     if (fx.fill==0 or fx.fill==1) then
       ovalfill(fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c)
   			else
       oval(fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c)
      end
     else
-     if (fx.fill) then
+     if (fx.fill==0 or fx.fill==1) then
       circfill(fx.x,fx.y,fx.r,fx.c)
      else
       circ(fx.x,fx.y,fx.r,fx.c)
      end
     end
  		end
+   fillp()
   end
-
 	end
 end
 
@@ -1629,7 +1640,7 @@ function trail(fx_table,x,y,w,c_table,num)
 			false, --shrink
 			1, --radius
    true, --oval
-   true, --fill
+   0, --fill
 			c_table --color table
 		)
 	end
@@ -1650,7 +1661,7 @@ function dash_trail(org,fx_table,norm_dx,norm_dy,max_dist,sz,c_table)
   local trail_r=org.gfx.sz_nms[1]/2
   trail_r=1+(((trail_r-1)/4)*i) --particle size
   local t_spr_l=20+(3*i) --particle lifetime
-  add_fx(level_fx_btm,t_spr_x,t_spr_y,t_spr_l,0,0,0,false,true,trail_r,true,false,org.gfx.c_table)
+  add_fx(level_fx_btm,t_spr_x,t_spr_y,t_spr_l,0,0,0,false,true,trail_r,true,2,org.gfx.c_table)
  end
 end
 
@@ -1946,6 +1957,12 @@ function dn_flipreset(org)
  org.dy=-org.dy
  org.nx=org.x+org.dx
  org.ny=org.y+org.dy
+end
+
+--gets an org, the push origin, and the force
+--adds the force to the org's direction
+function push(org,origin_x,origin_y,force)
+ 
 end
 
 --converts a number from an interval to another
@@ -2287,6 +2304,7 @@ a90e000003335073050f3350c305033351130503335113050f3350e305043351a3050f335173050f
 180400001175021750167501b75011750037501075008750117501c750147500c750057500a750187500e75018750147500c750077400b740057400a740037400374009730037300873001730017200072000710
 1802000003730077401074009740087401374002750027501c75003750137500b75018750237501f75024750277503175025750227501e750257500f7500c7500975019750077501075006740047401073004720
 010500000352208502075320b5020f54211502155521450215552195521a55220552225522755225552255522555225552255522555225542255422554225532255121d5021a502225021b502215022150221502
+000a00002b050220501b05015050100500e050290502105017050110500e050260501d05014050120500f0501b05015050100500c050080500504005040050400304002030020300203002020020200201002010
 __music__
 01 52531455
 01 12531455
