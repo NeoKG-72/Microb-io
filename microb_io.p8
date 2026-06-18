@@ -55,6 +55,8 @@ function _init()
   emutation=1, --currently equipped mutation
  }
  n_amutations=0
+ cx,cy=0,0
+ porgr=0
 
  --camera position
  --cam_x=120
@@ -168,8 +170,7 @@ function game_update()
   create_pickup(ptype)
  end
 
-	--upd_orgs()
- n_update_orgs()
+ update_orgs()
 	upd_fx(level_fx_btm)
  upd_fx(level_fx_top)
  upd_fx(hud_fx)
@@ -189,7 +190,6 @@ function game_update()
  end
 
  if (porg.dead) death_update()
-
 end
 
 function game_draw()
@@ -277,6 +277,7 @@ end
 function make_org(x,y,l,player)
 	local norg = {
 		x=x,y=y,dx=0,dy=0,nx=x,ny=y, --position
+  cx=0,cy=0,r=0,
 		level=l or 1, --organism level
 		matter=0,
 		player=player,
@@ -369,7 +370,7 @@ function create_playerorg()
   {name="dash attack",lsx=115,lsy=46,ssx=122,ssy=40,c_cooldown=5,cooldown=5,c_table={8,2}}
  )
  add(plyr.amutations,
-  {name="spore burst",lsx=102,lsy=59,ssx=98,ssy=40,c_cooldown=20,cooldown=20,c_table={8,2}}
+  {name="spore burst",lsx=102,lsy=59,ssx=98,ssy=40,c_cooldown=10,cooldown=10,c_table={8,2}}
  )
  add(plyr.amutations,
   {name="dash escape",lsx=115,lsy=59,ssx=116,ssy=40,c_cooldown=5,cooldown=5,c_table={12,1}}
@@ -378,14 +379,17 @@ function create_playerorg()
 	add(level_orgs,porg)
 end
 
-function n_update_orgs()
+function update_orgs()
 
  cor_move = cocreate(move_orgs)
   
+ --sets the desired new positions for all orgs
  coresume(cor_move)
 
+ --calculates all org-org collisions
  check_all_org_colis()
 
+ --solves org collisions and apply final movement
  coresume(cor_move)
 
  for uorg in all(level_orgs) do
@@ -394,6 +398,8 @@ function n_update_orgs()
    uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
    uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
    upd_anim(uorg.anim)
+   uorg.cx,uorg.cy = get_org_center(uorg)
+   uorg.r = get_org_radius(uorg)
 
    --collision with matter
    for matter in all(level_matter) do
@@ -536,7 +542,7 @@ end
 function action_input()
  if(time()>2) then
   if (btnp(❎)) then
-   level_up()
+   --level_up()
    x_pressed=true
    cycle_ability()
   else
@@ -575,9 +581,7 @@ end
 function check_coli_orgs(org,oorg)
  if (oorg==org) return false
  if ((org==porg or oorg==porg) and porg.intangible) return false
- local org_c=((org.gfx.sz_nms[1])/2)
- local oorg_c=((oorg.gfx.sz_nms[1])/2)
- return ((cir_cir_colis(org.nx+org_c,org.ny+org_c,org_c,oorg.nx+oorg_c,oorg.ny+oorg_c,oorg_c,30)) and oorg!=org)
+ return ((cir_cir_colis(org.nx+org.r,org.ny+org.r,org.r,oorg.nx+oorg.r,oorg.ny+oorg.r,oorg.r,30)) and oorg!=org)
 end
 
 --checks every possible pairs between the elements of the org list
@@ -616,7 +620,7 @@ function check_coli_mat(org,matter)
  if (org==porg and porg.intangible) then
   return false
  else
-  return (cir_cir_colis(org.x+((org.gfx.sz_nms[1])/2),org.y+((org.gfx.sz_nms[1])/2),flr((org.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size,20))
+  return (cir_cir_colis(org.x+org.r,org.y+org.r,flr((org.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size,20))
  end 
 end
 
@@ -625,8 +629,7 @@ function check_coli_pickup(pickup)
  if (porg.intangible) then
   return false
  else
-  local cx,cy=get_org_center(porg)
-  return (rect_circ_colis(pickup.x,pickup.y,7,7,cx,cy,(porg.gfx.sz_nms[1])/2,20))
+  return (rect_circ_colis(pickup.x,pickup.y,7,7,porg.cx,porg.cy,porg.r,20))
  end
 end
 
@@ -668,9 +671,8 @@ function level_up()
  porg.level+=1
  
  porg.flash_f_cdwn=0
- local cx,cy=get_org_center(porg)
- explosion(level_fx_top,cx,cy,(porg.gfx.sz_nms[1]/2)-3,false,1,{10,11,8,12},8,20)
- add_sprfx(level_fx_top,cx-18,cy-15,read_args("30,0,-.2,0,68,25,39,5,1"))
+ explosion(level_fx_top,porg.cx,porg.cy,porg.r-3,false,1,{10,11,8,12},8,20)
+ add_sprfx(level_fx_top,porg.cx-18,porg.cy-15,read_args("30,0,-.2,0,68,25,39,5,1"))
 
  if (not evolve_ready) then
   if (porg.level%10==0) then --every ten levels
@@ -756,11 +758,16 @@ end
 
 --org: org that is hitting
 --oorg: org that is being hit
-function hit_org(org,oorg)
+--bypass: ignore defense and apply damage directly
+--dmg: ammount of damage to apply
+function hit_org(org,oorg,bypass,dmg)
  local stats,ostats=org.stats,oorg.stats
+ local dmg = dmg or stats.atk-ostats.def+0.3
+ local bypass = bypass or false
+
 	if (oorg.dmg_cdwn>=dmg_cdwn) then
-  if (stats.atk>=ostats.def) then
-   oorg.health-=(stats.atk-ostats.def+0.3)
+  if (stats.atk>=ostats.def or bypass) then
+   oorg.health-=dmg
    oorg.dmg_cdwn=0
    oorg.dmg_f_cdwn=0
    sfx(11) --damage
@@ -868,7 +875,7 @@ function draw_orgs()
      else --high health, green
       bc=11
      end
-     local bx=(org.x+(org.gfx.sz_nms[1]/2))-6
+     local bx=(org.x+(org.r))-6
      local by=(org.y-2)
      local pc=map_range(org.health,0,stats.max_health,0,12,true)
      rectfill(bx,by,bx+12,by,0)
@@ -877,8 +884,6 @@ function draw_orgs()
    end
   end
   reset_pal()
-  --local cx,cy=get_org_center(org)
-  --pset(cx,cy,11)
 	end
 end
 
@@ -979,33 +984,38 @@ function dash_escape(org)
 end
 
 function burst(org)
-
  --bigger explosion here!
- --explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
+ explosion(level_fx_btm,org.cx,org.cy,20,false,1,org.gfx.c_table,1,7)
+ explosion(level_fx_top,org.cx,org.cy,org.r+1,false,1,org.gfx.c_table,8,15)
+ explosion(level_fx_top,org.cx,org.cy,org.r-1,false,0,org.gfx.c_table,8,20)
+ explosion(level_fx_top,org.cx,org.cy,1,false,0,{7,7,7,7},12,25)
+
+ --create a circle to collide with other orgs
+ local cr=20
+ hurt_sphere(org,org.cx,org.cy,cr,10,true)
+
+ sfx(13) --explosion (replace maybe)
 end
 
 function pressure(activate)
  porg.pressure = activate
  --sfx: pressure activate or deactivate
  if (activate) then sfx(30) else sfx(31) end
- local cx,cy=get_org_center(porg)
- --explosion(level_fx_top,cx,cy,3,false,false,porg.gfx.c_table,6,15)
+ --explosion(level_fx_top,pcx,pcy,3,false,false,porg.gfx.c_table,6,15)
 end
 
 function intangible(activate)
  porg.intangible = activate
  --sfx: intangibility activate or deactivate
  if (activate) then sfx(30) else sfx(31) end
- local cx,cy=get_org_center(porg)
- explosion(level_fx_top,cx,cy,3,false,1,porg.gfx.c_table,6,15)
+ explosion(level_fx_top,porg.cx,porg.cy,porg.r-1,false,1,porg.gfx.c_table,6,15)
 end
 
 function cloak(activate)
  porg.cloaked = activate
  --sfx: cloak activate or deactivate
  if (activate) then sfx(30) else sfx(31) end
- local cx,cy=get_org_center(porg)
- explosion(level_fx_top,cx,cy,3,false,1,porg.gfx.c_table,6,15)
+ explosion(level_fx_top,porg.cx,porg.cy,porg.r-1,false,1,porg.gfx.c_table,6,15)
 end
 
 function get_dash_end(org,max_distance)
@@ -1013,6 +1023,16 @@ function get_dash_end(org,max_distance)
  local dash_endx=org.x+(ndx*max_distance)
  local dash_endy=org.y+(ndy*max_distance)
  return dash_endx,dash_endy,ndx,ndy
+end
+
+--creates a sphere that collides with other orgs and damages them
+function hurt_sphere(org,ocx,ocy,r,dmg,pushes)
+ for oorg in all(level_orgs) do
+  if (oorg!=org and cir_cir_colis(ocx,ocy,r,oorg.cx,oorg.cy,oorg.r,100)) then
+   hit_org(org,oorg,true,dmg)
+   if (pushes) push(oorg,ocx,ocy,300)
+  end
+ end
 end
 
 --called when player survived untill evolution timer
@@ -1319,7 +1339,6 @@ end
 
 --smooths camera movement to follow in front of porg
 function update_camera_n()
- local cx_porg,cy_porg=get_org_center(porg)
  cx_target=mid(0,abs(porg.dx)*20,100)*sgn(porg.dx)
  cy_target=mid(0,abs(porg.dy)*20,100)*sgn(porg.dy)
  cx_ctarget=lerp(cx_ctarget,cx_target,0.1)
@@ -1327,9 +1346,8 @@ function update_camera_n()
  cx_dif=lerp(cx_dif,cx_target,0.05)
  cy_dif=lerp(cy_dif,cy_target,0.05)
 
- local cx,cy=get_org_center(porg)
- ncam_x=lerp(cam_x,cx+org_c_ofstx+cx_dif,0.2)
- ncam_y=lerp(cam_y,cy+org_c_ofsty+cy_dif,0.2)
+ ncam_x=lerp(cam_x,porg.cx+org_c_ofstx+cx_dif,0.2)
+ ncam_y=lerp(cam_y,porg.cy+org_c_ofsty+cy_dif,0.2)
  camx_spd=ncam_x-cam_x
  camy_spd=ncam_y-cam_y
  cam_x=ncam_x
@@ -1338,10 +1356,9 @@ function update_camera_n()
 end
 
 function draw_debug_camera()
- local cx,cy=get_org_center(porg)
- pset(cx,cy,11)
- line(cx,cy,cx+cx_target,cy+cy_target,10)
- line(cx,cy,cx+cx_dif,cy+cy_dif,9)
+ pset(porg.cx,porg.cy,11)
+ line(porg.cx,porg.cy,porg.cx+cx_target,porg.cy+cy_target,10)
+ line(porg.cx,porg.cy,porg.cx+cx_dif,porg.cy+cy_dif,9)
  pset(cam_x+62,cam_y+62,11)
 end
 
@@ -1500,7 +1517,7 @@ function dash_trail(org,fx_table,norm_dx,norm_dy,max_dist,sz,c_table)
  for i=1,4 do
   local t_spr_x=org.x+(((norm_dx*max_dist)/4)*i)+(4-i)
   local t_spr_y=org.y+(((norm_dy*max_dist)/4)*i)+(4-i)
-  local trail_r=org.gfx.sz_nms[1]/2
+  local trail_r=org.r
   trail_r=1+(((trail_r-1)/4)*i) --particle size
   local t_spr_l=20+(3*i) --particle lifetime
   add_fx(level_fx_btm,t_spr_x,t_spr_y,t_spr_l,0,0,0,false,true,trail_r,true,2,org.gfx.c_table)
@@ -1677,8 +1694,7 @@ end
 
 --checks if the org is inside of camera view
 function is_inscreen(org)
- local cx,cy = get_org_center(org)
- return rect_circ_colis(cam_x,cam_y,127,127,cx,cy,get_org_radius(org),128)
+ return rect_circ_colis(cam_x,cam_y,127,127,org.cx,org.cy,org.r,128)
 end
 
 -->8
@@ -1697,6 +1713,33 @@ function rchance(percent)
 	local chance=rnd()
 	return chance<=percent
 end
+
+itens={
+ {0,0}, --no ai
+ {1,2}, --passive
+ {2,5}, --neutral
+ {3,3} --agressive
+}
+
+--random value with weight
+--receives a list of entries containing numbered indexes
+--[1]: value, [2]: weight
+function get_weighted_val(list)
+ local total_wgts=0
+ for item in all(list) do
+  total_wgts+=item[2]
+ end
+
+ local rndn = rnd(total_wgts)
+
+ for item in all(list) do
+  if (rndn<item[2]) then
+   return item[1]
+  end
+  rndn-=item[2]
+ end
+end
+
 
 --restrains move speed so that both axis combined don't exceed the maximum speed
 function normalize_move(org)
@@ -1804,7 +1847,11 @@ end
 --gets an org, the push origin, and the force
 --adds the force to the org's direction
 function push(org,origin_x,origin_y,force)
- 
+ local ang = atan2(org.x-origin_x,org.y-origin_y)
+ local force_x = cos(ang)*force
+ local force_y = sin(ang)*force
+ org.dx=force_x
+ org.dy=force_y
 end
 
 --converts a number from an interval to another
@@ -1834,7 +1881,7 @@ end
 
 function get_org_center(org)
  local cx,cy
- local org_r=(org.gfx.sz_nms[1]/2)-1
+ local org_r=org.r-1
  cx=org.x+org_r
  cy=org.y+org_r
  return cx,cy
