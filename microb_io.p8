@@ -293,16 +293,7 @@ function make_org(x,y,l,player)
 			c_table={14,8,2,5}, --default color table is red
 			sz_nms={} --contains coords of sprites from size level
   },
-  ai={ --stores data needed for org ai and behavior
-   ai_type=0, --[0]:no ai, [1]:passive ai, [2]:neutral ai, [3];agressive ai
-   chaser=false, --chases player
-   runner=false, --runs away from player
-   attacking=false, --org automatically gets into attack mode if within a certain distance of target
-   chase_target=0, --id of the followed org
-   aware_r=35, --radius of awareness
-   dasher=false --can use dash ability
-  },
-  id=random_id(6)
+  ai={} --stores data needed for org ai and behavior
 	}
 	
 	return norg
@@ -1270,7 +1261,6 @@ function hud_sspr(params,direction) --direction [0]:top [1]:bottom [2]:left [3]:
 end
 
 function draw_mutation_crystal(mutation,x,y,big)
- local crystal_params=""
  local csx,csy,csz=0,0,0
  local dsx,dsy,dsz,iofst=0,0,0,0
  pal(8,mutation.c_table[1])
@@ -1278,17 +1268,13 @@ function draw_mutation_crystal(mutation,x,y,big)
  if (big) then
   dsx=mutation.lsx
   dsy=mutation.lsy
-  dsz=13 --icon size
-  iofst=3 --icon offset
-  csx,csy=109,0 --crystal sprite
-  csz=19 --crystal size
+  dsz,iofst=13,3 --icon size and offset
+  csx,csy,csz=109,0,19 --crystal sprite and size
  else
   dsx=mutation.ssx
   dsy=mutation.ssy
-  dsz=6 --icon size
-  iofst=1 --icon offset
-  csx,csy=114,20 --crystal sprite
-  csz=8 --crystal size
+  dsz,iofst=6,1 --icon size and offset
+  csx,csy,csz=114,20,8 --crystal sprite and size
  end
  
  sspr(csx,csy,csz,csz,x,y) --crystal
@@ -1349,34 +1335,6 @@ camy_spd=0
 trail_amount = 0.5
 org_c_ofstx,org_c_ofsty=-62,-62 --offset from center of porg
 
---smooths camera movement to follow porg
-function update_camera()
- local cx_porg,cy_porg=get_org_center(porg)
- cx_dif=(cx_porg+org_c_ofstx)-cam_x
- cy_dif=(cy_porg+org_c_ofsty)-cam_y
-
- if (abs(cx_dif)<0.1) cx_dif=0
- if (abs(cy_dif)<0.1) cy_dif=0
-
- if (not camera_out()) then
-  cx_dif*=0.05
-  cy_dif*=0.05
- else
-  if (get_org_cspeed(porg)>4) then --increases camera speed if org going fast
-   cx_dif*=cam_trans_spdx
-   cy_dif*=cam_trans_spdx
-  else
-   cx_dif*=cam_trans_spd
-   cy_dif*=cam_trans_spd
-  end
- end
-
- cam_x+=cx_dif
- cam_y+=cy_dif
-
- camera(cam_x,cam_y)
-end
-
 --smooths camera movement to follow in front of porg
 function update_camera_n()
  cx_target=mid(0,abs(porg.dx)*20,100)*sgn(porg.dx)
@@ -1395,13 +1353,6 @@ function update_camera_n()
  camera(cam_x,cam_y)
 end
 
-function draw_debug_camera()
- pset(porg.cx,porg.cy,11)
- line(porg.cx,porg.cy,porg.cx+cx_target,porg.cy+cy_target,10)
- line(porg.cx,porg.cy,porg.cx+cx_dif,porg.cy+cy_dif,9)
- pset(cam_x+62,cam_y+62,11)
-end
-
 function fade(fi)
  local fade_table={}
  for i=1,16 do
@@ -1409,10 +1360,8 @@ function fade(fi)
  end
  for c=0,15 do
   if flr(fi+1)>=16 then
-   --pal(c,0)
    custom_pal[c]=0
   else
-   --pal(c,fade_table[c+1][flr(fi+1)])
    custom_pal[c]=fade_table[c+1][flr(fi+1)]
   end
  end
@@ -1620,20 +1569,6 @@ function print_outl(txt,txt_col,outl_col,full,x,y)
  print(str,x,y,txt_col)
 end
 
---prints a text vertically
-function print_vert(txt,col,x,y,outl,outl_col)
- outl=outl or false
- outl_col=outl_col or col
- for i=1,#txt do
-  local py=y+6*(i-1)
-  if (outl) then
-   print_outl(sub(txt,i,i),col,outl_col,true,x,py)
-  else
-   print(sub(txt,i,i),x,py,col)
-  end
- end
-end
-
 function reset_pal()
 	pal()
 	pal(custom_pal,1)
@@ -1833,31 +1768,6 @@ function rect_circ_colis(rect_x,rect_y,rect_w,rect_h,cir_x,cir_y,cir_r,max_dist)
  return (abs(dx*dx+dy*dy)) <= cir_r*cir_r
 end
 
---generate a random alfanumerical id with the specified length
-function random_id(length)
- local nid=""
- local charas=split("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9")
- if (length<=0) do return nid end
- for i=1,length do
-  local rn=rndb_f(1,#charas)
-  nid..=charas[rn]
- end
- return nid
-end
-
---finds an org from the level by it's id
-function find_org_id(table,id)
- local orgf
- local found=false
- for i=1,#table do
-  if (table[i].id==id) then
-   found=true
-   orgf=table[i]
-  end
- end
- if (found) then return orgf else return false end
-end
-
 --linear interpolation
 function lerp(a,b,t)
  return a+(b-a)*t
@@ -1938,6 +1848,14 @@ end
 
 function read_args(str)
  return unpack(split(str))
+end
+
+function two_l_split(str,char_a,char_b)
+ local f_tbl=split(str,char_a)
+ for i=1,#f_tbl do
+  f_tbl[i] = split(f_tbl[i],char_b)
+ end
+ return f_tbl
 end
 
 __gfx__
