@@ -55,6 +55,7 @@ function _init()
   emutation=1, --currently equipped mutation
  }
  n_amutations=0
+ n_pmutations=0
  cx,cy=0,0
  porgr=0
 
@@ -352,13 +353,9 @@ function create_playerorg()
  set_org_stats(porg)
  set_org_anim_sprites(porg)
  porg.health=porg.stats.max_health
- porg.states = {
-  false, --intangible
-  false, --cloaked
-  false --pressure
- }
  porg.intangible=false
  porg.cloaked=false
+ porg.pressure=false
 
  add(plyr.amutations,
   {name="intangible",lsx=89,lsy=46,ssx=86,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
@@ -367,13 +364,22 @@ function create_playerorg()
   {name="cloak",lsx=102,lsy=46,ssx=104,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
  )
  add(plyr.amutations,
+  {name="pressure",lsx=102,lsy=46,ssx=104,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
+ )
+ add(plyr.amutations,
   {name="dash attack",lsx=115,lsy=46,ssx=122,ssy=40,c_cooldown=5,cooldown=5,c_table={8,2}}
  )
  add(plyr.amutations,
   {name="spore burst",lsx=102,lsy=59,ssx=98,ssy=40,c_cooldown=10,cooldown=10,c_table={8,2}}
  )
  add(plyr.amutations,
-  {name="dash escape",lsx=115,lsy=59,ssx=116,ssy=40,c_cooldown=5,cooldown=5,c_table={12,1}}
+  make_mutation("dash escape",true,{},0,0,5,0,115,59,116,40,{12,1})
+ )
+ add(plyr.pmutations,
+  make_mutation("enhanced metabolism",false,{},0,0,0,0,102,59,98,40,{8,2})
+ )
+ add(plyr.pmutations,
+  make_mutation("cytotoxic membrane",false,{},0,0,0,0,115,59,116,40,{12,1})
  )
 
 	add(level_orgs,porg)
@@ -415,6 +421,7 @@ function update_orgs()
     end
 
     n_amutations=#plyr.amutations --num of equipped active mutations
+    n_pmutations=#plyr.pmutations --num of equipped passive mutations
     if (n_amutations>0) e_amutation=plyr.amutations[n_amutations] --currently equipped active mutation
     
     for mutation in all(plyr.amutations) do
@@ -423,9 +430,12 @@ function update_orgs()
       if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
        if (mutation.name=="intangible") intangible(false)
        if (mutation.name=="cloak") cloak(false)
+       if (mutation.name=="pressure") pressure(false)
       end
      end
     end
+
+    if (porg.pressure) hit_sphere(porg,porg.cx,porg.cy,30,0,true,false,400)
    end
   end
  end
@@ -858,6 +868,11 @@ function draw_orgs()
      ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
      fillp()
     end
+    if (porg.pressure) then
+     fillp(▒)
+     oval(org.cx-30,org.cy-30,org.cx+30,org.cy+30,org.gfx.c_table[1])
+     fillp()
+    end
    end
 
    local orgcx,orgcy=get_org_center(org)
@@ -990,9 +1005,11 @@ function burst(org)
  explosion(level_fx_top,org.cx,org.cy,org.r-1,false,0,org.gfx.c_table,8,20)
  explosion(level_fx_top,org.cx,org.cy,1,false,0,{7,7,7,7},12,25)
 
- --create a circle to collide with other orgs
+ --scale these with genes and mutations later
  local cr=20
- hurt_sphere(org,org.cx,org.cy,cr,10,true)
+ local cdmg=10
+ --create a circle to collide with other orgs
+ hit_sphere(org,org.cx,org.cy,cr,cdmg,true,true,300)
 
  sfx(13) --explosion (replace maybe)
 end
@@ -1025,12 +1042,12 @@ function get_dash_end(org,max_distance)
  return dash_endx,dash_endy,ndx,ndy
 end
 
---creates a sphere that collides with other orgs and damages them
-function hurt_sphere(org,ocx,ocy,r,dmg,pushes)
+--creates a sphere that collides with other orgs and damages/pushes them
+function hit_sphere(org,ocx,ocy,r,dmg,pushes,hurts,force)
  for oorg in all(level_orgs) do
   if (oorg!=org and cir_cir_colis(ocx,ocy,r,oorg.cx,oorg.cy,oorg.r,100)) then
-   hit_org(org,oorg,true,dmg)
-   if (pushes) push(oorg,ocx,ocy,300)
+   if (hurts) hit_org(org,oorg,true,dmg)
+   if (pushes) push(oorg,ocx,ocy,force)
   end
  end
 end
@@ -1174,9 +1191,17 @@ function draw_hud()
  hud_sspr("0,85,26,27,0,0",0)
  hud_sspr("26,85,73,18,26,0",0)
  hud_sspr("99,85,8,11,99,0",0)
- hud_sspr("38,0,13,67,0,26",2)
+
+ --top mutation slots
+ if (n_pmutations>0) then --if at least 1 active mutation
+  for i=1,n_pmutations do
+   hud_sspr("0,115,13,13,0,"..25+(11*(i-1)),2)
+   local d_pmutation=plyr.pmutations[i]
+   draw_mutation_crystal(d_pmutation,2+hud_lft,27+(11*(i-1)),false)
+  end
+ end
  
- --bottom section
+ --bottom mutation slots
 	if (n_amutations>0) then --base corner slots if at least 1 active mutation
   hud_sspr("85,112,16,16,85,112",1)
   hud_sspr("101,101,27,27,101,101",1)
@@ -1187,33 +1212,21 @@ function draw_hud()
    hud_sspr("18,66,5,5,99,121",1)
    reset_pal()
    for i=1,n_amutations-2 do
-    local sdx=85-(11*i)
-    hud_sspr("13,115,13,13,"..sdx..",115",1)
+    hud_sspr("13,115,13,13,"..85-(11*i)..",115",1)
    end
   end
- end
-
- --active mutations
- if (n_amutations>0) then
+ 
   --currently selected active mutation
-  local ecrystal_params=e_amutation.lsx..","..e_amutation.lsy..",13,13,109,109"
-  pal(8,e_amutation.c_table[1])
-  pal(2,e_amutation.c_table[2])
-  hud_sspr("109,0,19,19,106,106",1) --crystal
-  reset_pal()
-  hud_sspr(ecrystal_params,1) --icon
+  draw_mutation_crystal(e_amutation,106,106+hud_btm,true)
   
   --remaining active mutations
   local rem_amutations=n_amutations-1
   for i=1,rem_amutations do
    local d_amutation=plyr.amutations[rem_amutations-(i-1)]
-   pal(8,d_amutation.c_table[1])
-   pal(2,d_amutation.c_table[2])
-   hud_sspr("114,20,8,8,"..88-(11*(i-1))..",118",1) --crystal
-   reset_pal()
-   sspr(d_amutation.ssx,d_amutation.ssy,6,6,89-(11*(i-1)),119+hud_btm) --icon
+   draw_mutation_crystal(d_amutation,88-(11*(i-1)),118+hud_btm,false)
   end
 
+  --show cooldown of current selected mutation
   if (e_amutation.c_cooldown<e_amutation.cooldown) then
    fillp(▤)
    palt(5,true)
@@ -1254,6 +1267,33 @@ function hud_sspr(params,direction) --direction [0]:top [1]:bottom [2]:left [3]:
  if (direction==4) ymod=evo_hud_top
  local n_params=split(params)
  sspr(n_params[1],n_params[2],n_params[3],n_params[4],n_params[5]+xmod,n_params[6]+ymod)
+end
+
+function draw_mutation_crystal(mutation,x,y,big)
+ local crystal_params=""
+ local csx,csy,csz=0,0,0
+ local dsx,dsy,dsz,iofst=0,0,0,0
+ pal(8,mutation.c_table[1])
+ pal(2,mutation.c_table[2])
+ if (big) then
+  dsx=mutation.lsx
+  dsy=mutation.lsy
+  dsz=13 --icon size
+  iofst=3 --icon offset
+  csx,csy=109,0 --crystal sprite
+  csz=19 --crystal size
+ else
+  dsx=mutation.ssx
+  dsy=mutation.ssy
+  dsz=6 --icon size
+  iofst=1 --icon offset
+  csx,csy=114,20 --crystal sprite
+  csz=8 --crystal size
+ end
+ 
+ sspr(csx,csy,csz,csz,x,y) --crystal
+ reset_pal()
+ sspr(dsx,dsy,dsz,dsz,x+iofst,y+iofst) --icon
 end
 
 -->8
