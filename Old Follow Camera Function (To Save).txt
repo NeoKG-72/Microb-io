@@ -1,0 +1,30 @@
+--smooths camera movement to follow porg
+function update_camera()
+ local cx_porg,cy_porg=get_org_center(porg)
+ cx_dif=(cx_porg+org_c_ofstx)-cam_x
+ cy_dif=(cy_porg+org_c_ofsty)-cam_y
+
+ if (abs(cx_dif)<0.1) cx_dif=0
+ if (abs(cy_dif)<0.1) cy_dif=0
+
+ if (not camera_out()) then
+  cx_dif*=0.05
+  cy_dif*=0.05
+ else
+  if (get_org_cspeed(porg)>4) then --increases camera speed if org going fast
+   cx_dif*=cam_trans_spdx
+   cy_dif*=cam_trans_spdx
+  else
+   cx_dif*=cam_trans_spd
+   cy_dif*=cam_trans_spd
+  end
+ end
+
+ cam_x+=cx_dif
+ cam_y+=cy_dif
+
+ camera(cam_x,cam_y)
+end
+
+
+

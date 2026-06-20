@@ -50,6 +50,7 @@ function _init()
   t_nucleos=0,
   level=1,
   genes={},
+  stat_mods, --stat modifiers calculated from genes and mutations
   pmutations={}, --passive mutations
   amutations={}, --active mutations
   emutation=1, --currently equipped mutation
@@ -58,6 +59,15 @@ function _init()
  n_pmutations=0
  cx,cy=0,0
  porgr=0
+ ability_functions={
+  dash_escape, --[1]
+  dash_attack, --[2]
+  burst, --[3]
+  cloak, --[4]
+  intangible, --[5]
+  pressure, --[6]
+  toggle_state --[7]
+ }
 
  --camera position
  --cam_x=120
@@ -345,26 +355,26 @@ function create_playerorg()
  set_org_anim_sprites(porg)
  porg.health=porg.stats.max_health
  porg.intangible=false
- porg.cloaked=false
+ porg.cloak=false
  porg.pressure=false
 
  add(plyr.amutations,
-  {name="intangible",lsx=89,lsy=46,ssx=86,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
+  make_mutation("intangible",true,{},0,0,20,10,89,46,86,40,{1,5},7)
  )
  add(plyr.amutations,
-  {name="cloak",lsx=102,lsy=46,ssx=104,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
+  make_mutation("cloak",true,{},0,0,20,10,102,46,104,40,{1,5},7)
  )
  add(plyr.amutations,
-  {name="pressure",lsx=102,lsy=46,ssx=104,ssy=40,c_cooldown=20,cooldown=20,duration=10,c_table={1,5}}
+  make_mutation("pressure",true,{},0,0,20,10,102,46,104,40,{1,5},7)
  )
  add(plyr.amutations,
-  {name="dash attack",lsx=115,lsy=46,ssx=122,ssy=40,c_cooldown=5,cooldown=5,c_table={8,2}}
+  make_mutation("dash attack",true,{},0,0,5,0,115,45,122,40,{8,2},2)
  )
  add(plyr.amutations,
-  {name="spore burst",lsx=102,lsy=59,ssx=98,ssy=40,c_cooldown=10,cooldown=10,c_table={8,2}}
+  make_mutation("spore burst",true,{},0,0,10,0,102,59,98,40,{8,2},3)
  )
  add(plyr.amutations,
-  make_mutation("dash escape",true,{},0,0,5,0,115,59,116,40,{12,1})
+  make_mutation("dash escape",true,{},0,0,5,0,115,59,116,40,{12,1},1)
  )
  add(plyr.pmutations,
   make_mutation("enhanced metabolism",false,{},0,0,0,0,102,59,98,40,{8,2})
@@ -426,7 +436,7 @@ function update_orgs()
      end
     end
 
-    if (porg.pressure) hit_sphere(porg,porg.cx,porg.cy,30,0,true,false,400)
+    if (porg.pressure) hit_sphere(porg,porg.cx,porg.cy,30,0,true,false,400,false)
    end
   end
  end
@@ -575,7 +585,7 @@ end
 function sees_porg(org)
  local porgcx,porgcy=get_org_center(porg)
  local orgcx,orgcy=get_org_center(org)
- return (cir_cir_colis(orgcx,orgcy,org.ai.aware_r,porgcx,porgcy,porgcy-porg.y,74) and (not porg.dead) and (not porg.cloaked))
+ return (cir_cir_colis(orgcx,orgcy,org.ai.aware_r,porgcx,porgcy,porgcy-porg.y,74) and (not porg.dead) and (not porg.cloak))
 end
 
 --check collision between first org and second org, in the direction first org wants do go (chage later!)
@@ -743,7 +753,7 @@ function set_org_stats(org)
    stat_mods[gene.stat_increased]+=gene.num_increase
    stat_mods[gene.stat_decreased]-=gene.num_decrease
   end
-  for i=1,#upd_stats do
+  for i=1,#upd_stats do --apply modifications on base stats
    upd_stats[i]*=(1+stat_mods[i])
   end
  end
@@ -755,6 +765,7 @@ function set_org_stats(org)
  stats.reg=upd_stats[5]
  stats.acc=0.3
  org.stats=stats
+ plyr.stat_mods=stat_mods
 end
 
 --org: org that is hitting
@@ -848,7 +859,7 @@ function draw_orgs()
    sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
 
    if (org.player) then
-    if (porg.cloaked) then
+    if (porg.cloak) then
      ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
      fillp(▒)
      oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
@@ -917,7 +928,7 @@ function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,
  return ngene
 end
 
-function make_mutation(name,active,genes,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table)
+function make_mutation(name,active,genes,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table,func)
  nmutation = {
   name=name,
   active=active, --boolean, if false, is passive
@@ -927,7 +938,8 @@ function make_mutation(name,active,genes,stat_bonus,stat_bonus_v,cooldown,durati
   c_cooldown=cooldown,cooldown=cooldown,
   duration=duration,
   lsx=lsx,lsy=lsy,ssx=ssx,ssy=ssy, --sprite coordinates, both big and small sprites
-  c_table=c_table --color table
+  c_table=c_table, --color table
+  func=func --function
  }
  return nmutation
 end
@@ -958,14 +970,8 @@ end
 --activates the selected ability
 function use_ability() 
  if (n_amutations>0) then
-  local mname=e_amutation.name
   if (e_amutation.c_cooldown>=e_amutation.cooldown) then
-   if (mname=="dash escape") dash_escape(porg)
-   if (mname=="dash attack") dash_attack(porg)
-   if (mname=="spore burst") burst(porg)
-   if (mname=="pressure") pressure(true)
-   if (mname=="intangible") intangible(true)
-   if (mname=="cloak") cloak(true)
+   ability_functions[e_amutation.func](porg,e_amutation.name,true,30,31)
    e_amutation.c_cooldown=0
   else
    sfx(28) --invalid action
@@ -975,15 +981,21 @@ end
 
 function dash_attack(org)
  local dash_endx,dash_endy,ndx,ndy = get_dash_end(org,60)
- dash_trail(org,level_fx_btm,ndx,ndy,60,1,org.gfx.c_table)
+ dash_trail(org,ndx,ndy,60)
  org.x=dash_endx
  org.y=dash_endy
+
+ --scale these with genes and mutations later
+ local cr=15
+ local cdmg=7
+ --create a circle to collide with other orgs
+ hit_sphere(org,org.cx,org.cy,cr,cdmg,true,true,150,true)
  sfx(14) --dash attack
 end
 
 function dash_escape(org)
  local dash_endx,dash_endy,ndx,ndy = get_dash_end(org,80)
- dash_trail(org,level_fx_btm,ndx,ndy,80,1,org.gfx.c_table)
+ dash_trail(org,ndx,ndy,80)
  org.x=dash_endx
  org.y=dash_endy
  sfx(14) --dash escape
@@ -991,7 +1003,6 @@ end
 
 function burst(org)
  --bigger explosion here!
- explosion(level_fx_btm,org.cx,org.cy,20,false,1,org.gfx.c_table,1,7)
  explosion(level_fx_top,org.cx,org.cy,org.r+1,false,1,org.gfx.c_table,8,15)
  explosion(level_fx_top,org.cx,org.cy,org.r-1,false,0,org.gfx.c_table,8,20)
  explosion(level_fx_top,org.cx,org.cy,1,false,0,{7,7,7,7},12,25)
@@ -1000,30 +1011,36 @@ function burst(org)
  local cr=20
  local cdmg=10
  --create a circle to collide with other orgs
- hit_sphere(org,org.cx,org.cy,cr,cdmg,true,true,300)
+ hit_sphere(org,org.cx,org.cy,cr,cdmg,true,true,300,true)
 
  sfx(13) --explosion (replace maybe)
 end
 
-function pressure(activate)
+function pressure(org,activate)
  porg.pressure = activate
  --sfx: pressure activate or deactivate
  if (activate) then sfx(30) else sfx(31) end
- --explosion(level_fx_top,pcx,pcy,3,false,false,porg.gfx.c_table,6,15)
+ ability_activation()
 end
 
-function intangible(activate)
+function intangible(org,activate)
  porg.intangible = activate
  --sfx: intangibility activate or deactivate
  if (activate) then sfx(30) else sfx(31) end
- explosion(level_fx_top,porg.cx,porg.cy,porg.r-1,false,1,porg.gfx.c_table,6,15)
+ ability_activation()
 end
 
-function cloak(activate)
- porg.cloaked = activate
+function cloak(org,activate)
+ porg.cloak = activate
  --sfx: cloak activate or deactivate
  if (activate) then sfx(30) else sfx(31) end
- explosion(level_fx_top,porg.cx,porg.cy,porg.r-1,false,1,porg.gfx.c_table,6,15)
+ ability_activation()
+end
+
+function toggle_state(org,state,activate,sfxon,sfxoff)
+ porg[state] = activate
+ if (activate) then sfx(sfxon) else sfx(sfxoff) end
+ ability_activation()
 end
 
 function get_dash_end(org,max_distance)
@@ -1034,13 +1051,14 @@ function get_dash_end(org,max_distance)
 end
 
 --creates a sphere that collides with other orgs and damages/pushes them
-function hit_sphere(org,ocx,ocy,r,dmg,pushes,hurts,force)
+function hit_sphere(org,ocx,ocy,r,dmg,pushes,hurts,force,fx)
  for oorg in all(level_orgs) do
   if (oorg!=org and cir_cir_colis(ocx,ocy,r,oorg.cx,oorg.cy,oorg.r,100)) then
    if (hurts) hit_org(org,oorg,true,dmg)
    if (pushes) push(oorg,ocx,ocy,force)
   end
  end
+ if (fx) explosion(level_fx_btm,ocx,ocy,20,false,1,org.gfx.c_table,1,7)
 end
 
 --called when player survived untill evolution timer
@@ -1501,8 +1519,7 @@ function spawn_trail(org)
 end
 
 --dash trail effect
---remove c_table argument later!
-function dash_trail(org,fx_table,norm_dx,norm_dy,max_dist,sz,c_table)
+function dash_trail(org,norm_dx,norm_dy,max_dist)
  for i=1,4 do
   local t_spr_x=org.x+(((norm_dx*max_dist)/4)*i)+(4-i)
   local t_spr_y=org.y+(((norm_dy*max_dist)/4)*i)+(4-i)
@@ -1530,6 +1547,10 @@ function explosion(fx_table,x,y,r,oval,fill,c_table,num,die)
    c_table --color table
   )
  end
+end
+
+function ability_activation()
+ explosion(level_fx_top,porg.cx,porg.cy,porg.r-1,false,1,porg.gfx.c_table,6,15)
 end
 
 --draws outline of sprite
