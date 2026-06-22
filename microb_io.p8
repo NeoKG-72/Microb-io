@@ -51,12 +51,12 @@ function _init()
   level=1,
   genes={},
   stat_mods, --stat modifiers calculated from genes and mutations
-  pmutations={}, --passive mutations
-  amutations={}, --active mutations
+  pas_muts={}, --passive mutations
+  act_muts={}, --active mutations
   emutation=1, --currently equipped mutation
  }
- n_amutations=0
- n_pmutations=0
+ n_act_muts=0
+ n_pas_muts=0
  cx,cy=0,0
  porgr=0
  ability_functions={
@@ -338,6 +338,7 @@ function create_aiorg()
   --neutral ai
   set_ai_params(norg,2,false,rchance(0.5),4,rndb_f(1,9))
  end
+ norg.matter=norg.level*rndb_f(3,5)
 
  set_org_anim_sprites(norg)
 
@@ -358,28 +359,28 @@ function create_playerorg()
  porg.cloak=false
  porg.pressure=false
 
- add(plyr.amutations,
-  make_mutation("intangible",true,{},0,0,20,10,89,46,86,40,{1,5},7)
+ add(plyr.act_muts,
+  make_mutation("intangible",true,{},0,0,20,10,89,46,86,40,{1,5},30,31,7)
  )
- add(plyr.amutations,
-  make_mutation("cloak",true,{},0,0,20,10,102,46,104,40,{1,5},7)
+ add(plyr.act_muts,
+  make_mutation("cloak",true,{},0,0,20,10,102,46,104,40,{1,5},30,31,7)
  )
- add(plyr.amutations,
-  make_mutation("pressure",true,{},0,0,20,10,102,46,104,40,{1,5},7)
+ add(plyr.act_muts,
+  make_mutation("pressure",true,{},0,0,20,10,115,72,110,40,{10,9},30,31,7)
  )
- add(plyr.amutations,
-  make_mutation("dash attack",true,{},0,0,5,0,115,45,122,40,{8,2},2)
+ add(plyr.act_muts,
+  make_mutation("dash attack",true,{},0,0,5,0,115,46,122,40,{8,2},30,31,2)
  )
- add(plyr.amutations,
-  make_mutation("spore burst",true,{},0,0,10,0,102,59,98,40,{8,2},3)
+ add(plyr.act_muts,
+  make_mutation("spore burst",true,{},0,0,10,0,102,59,98,40,{8,2},30,31,3)
  )
- add(plyr.amutations,
-  make_mutation("dash escape",true,{},0,0,5,0,115,59,116,40,{12,1},1)
+ add(plyr.act_muts,
+  make_mutation("dash escape",true,{},0,0,5,0,115,59,116,40,{13,1},30,31,1)
  )
- add(plyr.pmutations,
+ add(plyr.pas_muts,
   make_mutation("enhanced metabolism",false,{},0,0,0,0,102,59,98,40,{8,2})
  )
- add(plyr.pmutations,
+ add(plyr.pas_muts,
   make_mutation("cytotoxic membrane",false,{},0,0,0,0,115,59,116,40,{12,1})
  )
 
@@ -421,11 +422,11 @@ function update_orgs()
      if (check_coli_pickup(cpickup)) get_pickup(cpickup)
     end
 
-    n_amutations=#plyr.amutations --num of equipped active mutations
-    n_pmutations=#plyr.pmutations --num of equipped passive mutations
-    if (n_amutations>0) e_amutation=plyr.amutations[n_amutations] --currently equipped active mutation
+    n_act_muts=#plyr.act_muts --num of equipped active mutations
+    n_pas_muts=#plyr.pas_muts --num of equipped passive mutations
+    if (n_act_muts>0) e_act_mut=plyr.act_muts[n_act_muts] --currently equipped active mutation
     
-    for mutation in all(plyr.amutations) do
+    for mutation in all(plyr.act_muts) do
      if (time()%1==0 and mutation.c_cooldown<mutation.cooldown) then
       mutation.c_cooldown+=1
       if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
@@ -745,7 +746,7 @@ function set_org_stats(org)
  
  if (org.player) then
   --stat modifications from passive mutations
-  for mutation in all(plyr.pmutations) do
+  for mutation in all(plyr.pas_muts) do
    if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
   end
   --stat modification from genes
@@ -863,7 +864,6 @@ function draw_orgs()
      ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
      fillp(▒)
      oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
-     oval(org.x+1,org.y+1,org.x+orgw-2,org.y+orgh-2,org.gfx.c_table[2])
      fillp()
     elseif (porg.intangible) then
      fillp(▒)
@@ -871,14 +871,15 @@ function draw_orgs()
      fillp()
     end
     if (porg.pressure) then
-     fillp(▒)
-     oval(org.cx-30,org.cy-30,org.cx+30,org.cy+30,org.gfx.c_table[1])
+     fillp(0xc804+0b.1)
+     for i=1,3 do
+      local o=25+(5*(i-1))
+      --local o=30
+      oval(org.cx-o,org.cy-o,org.cx+o,org.cy+o,org.gfx.c_table[1])
+     end
      fillp()
     end
    end
-
-   local orgcx,orgcy=get_org_center(org)
-   --circ(orgcx,orgcy,org.ai.aware_r,8)
 
    if (not org.player) then
     --health bar on ai orgs
@@ -928,7 +929,7 @@ function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,
  return ngene
 end
 
-function make_mutation(name,active,genes,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table,func)
+function make_mutation(name,active,genes,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table,sfx1,sfx2,func)
  nmutation = {
   name=name,
   active=active, --boolean, if false, is passive
@@ -939,6 +940,7 @@ function make_mutation(name,active,genes,stat_bonus,stat_bonus_v,cooldown,durati
   duration=duration,
   lsx=lsx,lsy=lsy,ssx=ssx,ssy=ssy, --sprite coordinates, both big and small sprites
   c_table=c_table, --color table
+  sfx1=sfx1,sfx2=sfx2, --sfx
   func=func --function
  }
  return nmutation
@@ -951,17 +953,17 @@ end
 
 --cycles the selected ability
 function cycle_ability()
- if (n_amutations>0) then --is there at least 1 active mutatiomn equipped
+ if (n_act_muts>0) then --is there at least 1 active mutatiomn equipped
   local rsg_mutations={}
-  for i=1,n_amutations do
+  for i=1,n_act_muts do
    local ni=i+1
-   if (ni>#plyr.amutations) ni=1
-   rsg_mutations[ni]=plyr.amutations[i]
+   if (ni>#plyr.act_muts) ni=1
+   rsg_mutations[ni]=plyr.act_muts[i]
   end
-  plyr.amutations=rsg_mutations
-  if (n_amutations>1) sfx(29) else sfx(28)
+  plyr.act_muts=rsg_mutations
+  if (n_act_muts>1) sfx(29) else sfx(28)
   used_mut_textc=0
-  used_mut_text=plyr.amutations[n_amutations].name
+  used_mut_text=plyr.act_muts[n_act_muts].name
  else
   sfx(28) --invalid action
  end
@@ -969,10 +971,10 @@ end
 
 --activates the selected ability
 function use_ability() 
- if (n_amutations>0) then
-  if (e_amutation.c_cooldown>=e_amutation.cooldown) then
-   ability_functions[e_amutation.func](porg,e_amutation.name,true,30,31)
-   e_amutation.c_cooldown=0
+ if (n_act_muts>0) then
+  if (e_act_mut.c_cooldown>=e_act_mut.cooldown) then
+   ability_functions[e_act_mut.func](porg,replace_char(e_act_mut.name," ","_"),true,e_act_mut.sfx1,e_act_mut.sfx2)
+   e_act_mut.c_cooldown=0
   else
    sfx(28) --invalid action
   end
@@ -987,9 +989,18 @@ function dash_attack(org)
 
  --scale these with genes and mutations later
  local cr=15
- local cdmg=7
+ local cdmg=8
  --create a circle to collide with other orgs
- hit_sphere(org,org.cx,org.cy,cr,cdmg,true,true,150,true)
+ local cx,cy = get_org_center(org)
+
+ for i=1,4 do
+  local hx=cx+(((org.cx-cx)/4)*i)+(4-i)
+  local hy=cy+(((org.cy-cy)/4)*i)+(4-i)
+  local hr=3+(3*(i-1))
+  hit_sphere(org,hx,hy,hr,cdmg,true,true,150,true)
+ end
+
+ --hit_sphere(org,cx,cy,cr,cdmg,true,true,150,true)
  sfx(14) --dash attack
 end
 
@@ -1202,41 +1213,41 @@ function draw_hud()
  hud_sspr("99,85,8,11,99,0",0)
 
  --top mutation slots
- if (n_pmutations>0) then --if at least 1 active mutation
-  for i=1,n_pmutations do
+ if (n_pas_muts>0) then --if at least 1 active mutation
+  for i=1,n_pas_muts do
    hud_sspr("0,115,13,13,0,"..25+(11*(i-1)),2)
-   local d_pmutation=plyr.pmutations[i]
-   draw_mutation_crystal(d_pmutation,2+hud_lft,27+(11*(i-1)),false)
+   local d_pas_mut=plyr.pas_muts[i]
+   draw_mutation_crystal(d_pas_mut,2+hud_lft,27+(11*(i-1)),false)
   end
  end
  
  --bottom mutation slots
-	if (n_amutations>0) then --base corner slots if at least 1 active mutation
+	if (n_act_muts>0) then --base corner slots if at least 1 active mutation
   hud_sspr("85,112,16,16,85,112",1)
   hud_sspr("101,101,27,27,101,101",1)
   hud_sspr("115,93,13,8,115,93",1)
   if (o_pressed) hud_sspr("23,66,8,8,119,96",1)
-  if (n_amutations>2) then --extra slots if more than 2 active mutations
+  if (n_act_muts>2) then --extra slots if more than 2 active mutations
    if (x_pressed) pal({[9]=4,[4]=2})
    hud_sspr("18,66,5,5,99,121",1)
    reset_pal()
-   for i=1,n_amutations-2 do
+   for i=1,n_act_muts-2 do
     hud_sspr("13,115,13,13,"..85-(11*i)..",115",1)
    end
   end
  
   --currently selected active mutation
-  draw_mutation_crystal(e_amutation,106,106+hud_btm,true)
+  draw_mutation_crystal(e_act_mut,106,106+hud_btm,true)
   
   --remaining active mutations
-  local rem_amutations=n_amutations-1
-  for i=1,rem_amutations do
-   local d_amutation=plyr.amutations[rem_amutations-(i-1)]
-   draw_mutation_crystal(d_amutation,88-(11*(i-1)),118+hud_btm,false)
+  local rem_act_muts=n_act_muts-1
+  for i=1,rem_act_muts do
+   local d_act_mut=plyr.act_muts[rem_act_muts-(i-1)]
+   draw_mutation_crystal(d_act_mut,88-(11*(i-1)),118+hud_btm,false)
   end
 
   --show cooldown of current selected mutation
-  if (e_amutation.c_cooldown<e_amutation.cooldown) then
+  if (e_act_mut.c_cooldown<e_act_mut.cooldown) then
    fillp(▤)
    palt(5,true)
    ovalfill(106,106+hud_btm,124,124+hud_btm,0)
@@ -1871,12 +1882,20 @@ function read_args(str)
  return unpack(split(str))
 end
 
-function two_l_split(str,char_a,char_b)
+function ssplit(str,char_a,char_b)
  local f_tbl=split(str,char_a)
  for i=1,#f_tbl do
   f_tbl[i] = split(f_tbl[i],char_b)
  end
  return f_tbl
+end
+
+function replace_char(str,find,replace)
+ local fstring=""
+ for i=1,#str do
+  if (str[i]==find) then fstring..=replace else fstring..=str[i] end
+ end 
+ return fstring
 end
 
 __gfx__
