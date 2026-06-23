@@ -5,14 +5,16 @@ __lua__
 --by neo_kg
 --main game cart
 
-genes_data={}
-mutations_data={}
-
 function _init()
  poke(0x5f2e,1) --needed to be able to use custom palettes
  poke(0x5f2d,0x1)
  poke(0x5f2d,0x2)
  cartdata("microb_io") --cartdata id to store saved data
+
+ gene_data_src=""
+ gene_data={}
+ mutation_data_src=""
+ mutation_data=sssplit(mutation_data_src,"#","|",",")
 
  custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
  reset_pal()
@@ -43,22 +45,20 @@ function _init()
 
  --player data at game start
  plyr={
-  score=0,
+  score_lo=0,score_hi=0, --lower and higher parts of score
   c_matter=0,
   t_matter=0,
   c_nucleos=0,
   t_nucleos=0,
   level=1,
   genes={},
-  stat_mods, --stat modifiers calculated from genes and mutations
+  stat_mods={}, --stat modifiers calculated from genes and mutations
   pas_muts={}, --passive mutations
   act_muts={}, --active mutations
   emutation=1, --currently equipped mutation
  }
  n_act_muts=0
  n_pas_muts=0
- cx,cy=0,0
- porgr=0
  ability_functions={
   dash_escape, --[1]
   dash_attack, --[2]
@@ -85,7 +85,6 @@ function _init()
  evolve_ready = false
  evolve_time = 0
  time_t_evolve = 65
- eval_time = 0
 
  level_orgs={}
  level_matter={}
@@ -110,11 +109,28 @@ function _init()
 end
 
 function load_game()
-
+ 
+ plyr.level=dget(3)
+ game_level=dget(4)
+ plyr.score_lo=dget(5)
+ plyr.score_hi=dget(6)
 end
 
 function save_game()
  --if (dget(0)==0) dset(0,1)
+ if (dget(1)==0) dset(1,1) --has saved game
+ dset(2,1) --game state: game
+ dset(3,plyr.level) --player level
+ dset(4,game_level) --game level
+ dset(5,plyr.score_lo) --lower digits of score
+ dset(6,plyr.score_hi) --higher digits of score
+
+ -- for i=12,27 do --genes
+ --  dset(i,plyr.genes[i-11])
+ -- end
+ -- for i=28,36 do --mutations
+ --  dset(i,plyr)
+ -- end
 end
 -->8
 --game state
@@ -145,6 +161,8 @@ function game_init()
  end
 
 	create_playerorg()
+ n_act_muts=#plyr.act_muts --num of equipped active mutations
+ n_pas_muts=#plyr.pas_muts --num of equipped passive mutations
 
 	sfx(17) --placeholder level music
  level_tune = true
@@ -355,9 +373,14 @@ function create_playerorg()
  set_org_stats(porg)
  set_org_anim_sprites(porg)
  porg.health=porg.stats.max_health
- porg.intangible=false
- porg.cloak=false
- porg.pressure=false
+ porg.states={
+  intangible=false,
+  cloak=false,
+  pressure=false,
+  propulsion=false,
+  spikes=false,
+  hardened=false
+ }
 
  add(plyr.act_muts,
   make_mutation("intangible",true,{},0,0,20,10,89,46,86,40,{1,5},30,31,7)
@@ -408,6 +431,7 @@ function update_orgs()
    upd_anim(uorg.anim)
    uorg.cx,uorg.cy = get_org_center(uorg)
    uorg.r = get_org_radius(uorg)
+   set_org_stats(uorg)
 
    --collision with matter
    for matter in all(level_matter) do
@@ -422,22 +446,19 @@ function update_orgs()
      if (check_coli_pickup(cpickup)) get_pickup(cpickup)
     end
 
-    n_act_muts=#plyr.act_muts --num of equipped active mutations
-    n_pas_muts=#plyr.pas_muts --num of equipped passive mutations
     if (n_act_muts>0) e_act_mut=plyr.act_muts[n_act_muts] --currently equipped active mutation
     
-    for mutation in all(plyr.act_muts) do
-     if (time()%1==0 and mutation.c_cooldown<mutation.cooldown) then
-      mutation.c_cooldown+=1
-      if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
-       if (mutation.name=="intangible") intangible(false)
-       if (mutation.name=="cloak") cloak(false)
-       if (mutation.name=="pressure") pressure(false)
+    for amutation in all(plyr.act_muts) do
+     if (time()%1==0 and amutation.c_cooldown<amutation.cooldown) then
+      amutation.c_cooldown+=1
+      if (amutation.duration!=nil and amutation.c_cooldown==amutation.duration) then
+       toggle_state(porg,replace_char(amutation.name," ","_"),false,amutation.sfx1,amutation.sfx2)
       end
      end
     end
 
-    if (porg.pressure) hit_sphere(porg,porg.cx,porg.cy,30,0,true,false,400,false)
+    if (porg.states.pressure) hit_sphere(porg,porg.cx,porg.cy,30,0,true,false,400,false)
+    if (porg.states.intangible) porg.stats.max_speed*=2
    end
   end
  end
@@ -569,11 +590,6 @@ function action_input()
  end
 end
 
---change later to take size into account instead of level?
-function oorg_strngr(org)
- return (org.ai.runner and porg.level>org.level)
-end
-
 function flee(org)
  return (org.ai.runner and (porg.level>org.level or low_health(org)))
 end
@@ -586,17 +602,17 @@ end
 function sees_porg(org)
  local porgcx,porgcy=get_org_center(porg)
  local orgcx,orgcy=get_org_center(org)
- return (cir_cir_colis(orgcx,orgcy,org.ai.aware_r,porgcx,porgcy,porgcy-porg.y,74) and (not porg.dead) and (not porg.cloak))
+ return (cir_cir_colis(orgcx,orgcy,org.ai.aware_r,porgcx,porgcy,porgcy-porg.y,74) and (not porg.dead) and (not porg.states.cloak))
 end
 
 --check collision between first org and second org, in the direction first org wants do go (chage later!)
 function check_coli_orgs(org,oorg)
  if (oorg==org) return false
- if ((org==porg or oorg==porg) and porg.intangible) return false
+ if ((org==porg or oorg==porg) and porg.states.intangible) return false
  return ((cir_cir_colis(org.nx+org.r,org.ny+org.r,org.r,oorg.nx+oorg.r,oorg.ny+oorg.r,oorg.r,30)) and oorg!=org)
 end
 
---checks every possible pairs between the elements of the org list
+--checks collision between every possible pair of orgs
 function check_all_org_colis()
  
  --set all orgs colided as false before checking
@@ -606,7 +622,6 @@ function check_all_org_colis()
  end
 
  for i=1,#level_orgs do
-
   local c_orga = level_orgs[i]
 
   --check all possible org pairs for collisions
@@ -622,14 +637,14 @@ function check_all_org_colis()
    end
   end
 
-  --if org a colided with orgs b, randomly chose 1 org b to keep for colision resolving
+  --if org a colided with multiple orgs b, randomly chose 1 org b to keep for colision resolving
   if (c_orga.colided) c_orga.colided_org = rnd(c_orga.orgs_colided)
  end
 end
 
 --check collision between org and matter
 function check_coli_mat(org,matter)
- if (org==porg and porg.intangible) then
+ if (org==porg and porg.states.intangible) then
   return false
  else
   return (cir_cir_colis(org.x+org.r,org.y+org.r,flr((org.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size,20))
@@ -638,7 +653,7 @@ end
 
 --check collision between player org and pickup
 function check_coli_pickup(pickup)
- if (porg.intangible) then
+ if (porg.states.intangible) then
   return false
  else
   return (rect_circ_colis(pickup.x,pickup.y,7,7,porg.cx,porg.cy,porg.r,20))
@@ -652,7 +667,7 @@ function eat_matter(org,matter)
 		sfx(8) --player eat
   plyr.c_matter+=matter.qty
   plyr.t_matter+=matter.qty
-  plyr.score+=matter.qty
+  plyr.score_lo+=matter.qty
   upd_lvlup_goal()
 	else
 		sfx(10) --ai eat sfx
@@ -664,13 +679,13 @@ end
 --update matter goals when goal is reached
 function upd_lvlup_goal()
  mmeter_cur=plyr.c_matter-prev_mgoal
- lmeter_cur=plyr.score-prev_lgoal
+ lmeter_cur=plyr.score_lo-prev_lgoal
  if (mmeter_cur>=matter_goal) then
   prev_mgoal+=matter_goal
   mmeter_cur=plyr.c_matter-prev_mgoal
   plyr.c_nucleos+=1
   plyr.t_nucleos+=1
-  plyr.score+=flr(matter_goal/2)
+  plyr.score_lo+=flr(matter_goal/2)
   regen_org(porg,heal_p_goal)
  end
  if (lmeter_cur>=lvlup_goal) level_up()
@@ -678,7 +693,7 @@ end
 
 function level_up()
  prev_lgoal+=lvlup_goal
- lmeter_cur=plyr.score-prev_lgoal
+ lmeter_cur=plyr.score_lo-prev_lgoal
  plyr.level+=1
  porg.level+=1
  
@@ -775,12 +790,12 @@ end
 --dmg: ammount of damage to apply
 function hit_org(org,oorg,bypass,dmg)
  local stats,ostats=org.stats,oorg.stats
- local dmg = dmg or stats.atk-ostats.def+0.3
- local bypass = bypass or false
+ local ldmg = dmg or stats.atk-ostats.def+0.3
+ local lbypass = bypass or false
 
 	if (oorg.dmg_cdwn>=dmg_cdwn) then
-  if (stats.atk>=ostats.def or bypass) then
-   oorg.health-=dmg
+  if (stats.atk>=ostats.def or lbypass) then
+   oorg.health-=ldmg
    oorg.dmg_cdwn=0
    oorg.dmg_f_cdwn=0
    sfx(11) --damage
@@ -860,17 +875,17 @@ function draw_orgs()
    sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
 
    if (org.player) then
-    if (porg.cloak) then
+    if (porg.states.cloak) then
      ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
      fillp(▒)
      oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
      fillp()
-    elseif (porg.intangible) then
+    elseif (porg.states.intangible) then
      fillp(▒)
      ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
      fillp()
     end
-    if (porg.pressure) then
+    if (porg.states.pressure) then
      fillp(0xc804+0b.1)
      for i=1,3 do
       local o=25+(5*(i-1))
@@ -1027,29 +1042,9 @@ function burst(org)
  sfx(13) --explosion (replace maybe)
 end
 
-function pressure(org,activate)
- porg.pressure = activate
- --sfx: pressure activate or deactivate
- if (activate) then sfx(30) else sfx(31) end
- ability_activation()
-end
-
-function intangible(org,activate)
- porg.intangible = activate
- --sfx: intangibility activate or deactivate
- if (activate) then sfx(30) else sfx(31) end
- ability_activation()
-end
-
-function cloak(org,activate)
- porg.cloak = activate
- --sfx: cloak activate or deactivate
- if (activate) then sfx(30) else sfx(31) end
- ability_activation()
-end
-
 function toggle_state(org,state,activate,sfxon,sfxoff)
- porg[state] = activate
+ --porg[state] = activate
+ porg.states[state] = activate
  if (activate) then sfx(sfxon) else sfx(sfxoff) end
  ability_activation()
 end
@@ -1161,7 +1156,7 @@ function get_pickup(pickup)
  if (pickup.ptype==1) then
   local hgain = rndb(0.05,0.20) --5-20% of health gain
   porg.health=mid((porg.health+porg.stats.max_health*hgain),0,porg.stats.max_health)
-  plyr.score+=flr(matter_goal/12)
+  plyr.score_lo+=flr(matter_goal/12)
   upd_lvlup_goal()
   sfx(23) --health pickup sfx
   explosion(level_fx_top,pickup.x,pickup.y,2,false,0,pickup.c_table,6,22)
@@ -1172,7 +1167,7 @@ function get_pickup(pickup)
   if rchance(0.1) then ngain=2 else ngain=1 end
   plyr.c_nucleos+=ngain
   plyr.t_nucleos+=ngain
-  plyr.score+=flr(matter_goal/7)
+  plyr.score_lo+=flr(matter_goal/7)
   upd_lvlup_goal()
   sfx(27) --nucleo pickup sfx
   explosion(level_fx_top,pickup.x,pickup.y,2,false,0,pickup.c_table,8,22)
@@ -1270,7 +1265,7 @@ function draw_hud()
  --nucleos number
  print_outl(pad_number(plyr.c_nucleos,4,false),7,5,true,80,9+hud_top)
 
- --print("score: "..plyr.score,27,18,8)
+ --print("score: "..plyr.score_lo,27,18,8)
  --currently equipped mutation
  if (used_mut_textc<45) then
   local rx = 97-(#used_mut_text*4)
@@ -1351,8 +1346,6 @@ end
 --gfx functions
 dither = split("0x0000.8,0x8000.8,0x8020.8,0xa020.8,0xa0a0.8,0xa4a0.8,0xa4a1.8,0xa5a1.8,0xa5a5.8,0xe5a5.8,0xe5b5.8,0xf5b5.8,0xf5f5.8,0xfdf5.8,0xfdf7.8,0xfff7.8,0xffff.8,0xffff.8",",")
 ffade_table=split("0,0,0,0,0,0,0,0,0,0,0,0,0,0,0/1,1,129,129,129,129,129,129,129,129,0,0,0,0,0/2,2,2,130,130,130,130,130,128,128,128,128,128,0,0/3,3,3,131,131,131,131,129,129,129,129,129,0,0,0/4,4,132,132,132,132,132,132,130,128,128,128,128,0,0/129,129,129,129,129,129,129,0,0,0,0,0,0,0,0/6,6,134,13,13,13,141,5,5,5,133,130,128,128,0/7,6,6,6,134,134,134,134,5,5,5,133,130,128,0/8,8,136,136,136,136,132,132,132,130,128,128,128,128,0/9,9,9,4,4,4,4,132,132,132,128,128,128,128,0/10,10,138,138,138,4,4,4,132,132,133,128,128,128,0/11,139,139,139,139,3,3,3,3,129,129,129,0,0,0/12,12,12,140,140,140,140,131,131,131,1,129,129,129,0/13,13,141,141,5,5,5,133,133,130,129,129,128,128,0/14,14,14,134,134,141,141,2,2,133,130,130,128,128,0/15,143,143,134,134,134,134,5,5,5,133,133,128,128,0","/")
-cam_trans_spd=0.07
-cam_trans_spdx=0.09
 cx_dif=0
 cy_dif=0
 cx_ctarget=0
@@ -1751,14 +1744,10 @@ end
 --restrains move speed so that both axis combined don't exceed the maximum speed
 function normalize_move(org)
  local length = sqrt(org.dx*org.dx+org.dy*org.dy)
- if length>0 then
-  if length>org.stats.max_speed then
-   local factor=org.stats.max_speed/length
-   local ndx=org.dx*factor
-   local ndy=org.dy*factor
-   org.dx=ndx
-   org.dy=ndy
-  end
+ if length>org.stats.max_speed then
+  local factor=org.stats.max_speed/length
+  org.dx*=factor
+  org.dy*=factor
  end
 end
 
@@ -1882,10 +1871,23 @@ function read_args(str)
  return unpack(split(str))
 end
 
+--2 layer split()
 function ssplit(str,char_a,char_b)
  local f_tbl=split(str,char_a)
  for i=1,#f_tbl do
   f_tbl[i] = split(f_tbl[i],char_b)
+ end
+ return f_tbl
+end
+
+--3 layer split()
+function sssplit(str,char_a,char_b,char_c)
+ local f_tbl=split(str,char_a)
+ for i=1,#f_tbl do
+  f_tbl[i] = split(f_tbl[i],char_b)
+  for ii=1,#f_tbl[i] do
+   f_tbl[i][ii] = split(f_tbl[i][ii],char_c)
+  end
  end
  return f_tbl
 end
