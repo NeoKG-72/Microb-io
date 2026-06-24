@@ -63,10 +63,7 @@ function _init()
   dash_escape, --[1]
   dash_attack, --[2]
   burst, --[3]
-  cloak, --[4]
-  intangible, --[5]
-  pressure, --[6]
-  toggle_state --[7]
+  toggle_state --[4]
  }
 
  --camera position
@@ -378,33 +375,43 @@ function create_playerorg()
   cloak=false,
   pressure=false,
   propulsion=false,
+  --propulsion_val=0,
   spikes=false,
   hardened=false
  }
 
  add(plyr.act_muts,
-  make_mutation("intangible",true,{},0,0,20,10,89,46,86,40,{1,5},30,31,7)
+  make_mutation("intangible",true,"",0,0,20,10,89,46,86,40,{1,5},30,31,4)
  )
  add(plyr.act_muts,
-  make_mutation("cloak",true,{},0,0,20,10,102,46,104,40,{1,5},30,31,7)
+  make_mutation("cloak",true,"",0,0,20,10,102,46,104,40,{1,5},30,31,4)
  )
  add(plyr.act_muts,
-  make_mutation("pressure",true,{},0,0,20,10,115,72,110,40,{10,9},30,31,7)
+  make_mutation("pressure",true,"",0,0,20,10,115,72,110,40,{10,9},30,31,4)
  )
  add(plyr.act_muts,
-  make_mutation("dash attack",true,{},0,0,5,0,115,46,122,40,{8,2},30,31,2)
+  make_mutation("dash attack",true,"",0,0,5,0,115,46,122,40,{8,2},30,31,2)
  )
  add(plyr.act_muts,
-  make_mutation("spore burst",true,{},0,0,10,0,102,59,98,40,{8,2},30,31,3)
+  make_mutation("spore burst",true,"",0,0,10,0,102,59,98,40,{8,2},30,31,3)
  )
  add(plyr.act_muts,
-  make_mutation("dash escape",true,{},0,0,5,0,115,59,116,40,{13,1},30,31,1)
+  make_mutation("dash escape",true,"",0,0,5,0,115,59,116,40,{13,1},30,31,1)
+ )
+ add(plyr.act_muts,
+  make_mutation("propulsion",true,"",-1,2,20,7,115,59,116,40,{13,1},30,31,4)
+ )
+ add(plyr.act_muts,
+  make_mutation("spikes",true,"",-1,2,20,7,115,59,116,40,{13,1},30,31,4)
+ )
+ add(plyr.act_muts,
+  make_mutation("hardened",true,"",-1,2,20,7,115,59,116,40,{13,1},30,31,4)
  )
  add(plyr.pas_muts,
-  make_mutation("enhanced metabolism",false,{},0,0,0,0,102,59,98,40,{8,2})
+  make_mutation("enhanced metabolism",false,"",0,0,0,0,102,59,98,40,{8,2})
  )
  add(plyr.pas_muts,
-  make_mutation("cytotoxic membrane",false,{},0,0,0,0,115,59,116,40,{12,1})
+  make_mutation("cytotoxic membrane",false,"",0,0,0,0,115,59,116,40,{12,1})
  )
 
 	add(level_orgs,porg)
@@ -452,13 +459,25 @@ function update_orgs()
      if (time()%1==0 and amutation.c_cooldown<amutation.cooldown) then
       amutation.c_cooldown+=1
       if (amutation.duration!=nil and amutation.c_cooldown==amutation.duration) then
-       toggle_state(porg,replace_char(amutation.name," ","_"),false,amutation.sfx1,amutation.sfx2)
+       toggle_state(porg,amutation,false,amutation.sfx1,amutation.sfx2)
       end
      end
+
+     local state_stats={
+      propulsion="max_speed",
+      spikes="atk",
+      hardened="def"
+     }
+
+     -- if (amutation.stat_bonus!=0) then
+     --  porg.stats[state_stats[amutation.name]]*=amutation.stat_bonus_v
+     -- end
     end
 
+    if (porg.states.propulsion) porg.stats.max_speed*=porg.states.propulsion_val
+    if (porg.states.spikes) porg.stats.atk*=porg.states.spikes_val
+    if (porg.states.hardened) porg.stats.def*=porg.states.hardened_val
     if (porg.states.pressure) hit_sphere(porg,porg.cx,porg.cy,30,0,true,false,400,false)
-    if (porg.states.intangible) porg.stats.max_speed*=2
    end
   end
  end
@@ -988,7 +1007,7 @@ end
 function use_ability() 
  if (n_act_muts>0) then
   if (e_act_mut.c_cooldown>=e_act_mut.cooldown) then
-   ability_functions[e_act_mut.func](porg,replace_char(e_act_mut.name," ","_"),true,e_act_mut.sfx1,e_act_mut.sfx2)
+   ability_functions[e_act_mut.func](porg,e_act_mut,true,e_act_mut.sfx1,e_act_mut.sfx2)
    e_act_mut.c_cooldown=0
   else
    sfx(28) --invalid action
@@ -1042,9 +1061,10 @@ function burst(org)
  sfx(13) --explosion (replace maybe)
 end
 
-function toggle_state(org,state,activate,sfxon,sfxoff)
- --porg[state] = activate
+function toggle_state(org,mutation,activate,sfxon,sfxoff)
+ local state = replace_char(mutation.name," ","_")
  porg.states[state] = activate
+ if (mutation.stat_bonus_v!=0) porg.states[state.."_val"]=mutation.stat_bonus_v
  if (activate) then sfx(sfxon) else sfx(sfxoff) end
  ability_activation()
 end
