@@ -4,27 +4,73 @@ __lua__
 --microb-io: evolution screen
 --by neo_kg
 
+ui_btn={
+	name="",
+	selected=false,
+	btype=0
+}
+
+--[[
+example of cycling between buttons
+
+up and down: change row
+left and right: change column
+when changing row, use map range to get the closest button to the last selected button
+
+for row in matrix
+	for column in row
+		
+	end
+end
+]]
+
 function _init()
 	poke(0x5f2e,1) --needed to be able to use custom palettes
- poke(0x5f2d,0x1)
- poke(0x5f2d,0x2)
  cartdata("microb_io") --cartdata id to store saved data
 end
 
-function _update()
-
-end
-
-function _draw()
-	 
-end
-
 function load_game()
-
 end
 
 function save_game()
-	
+end
+
+function title_init()
+end
+
+function title_update()
+end
+
+function title_draw()
+end
+
+function evolution_init()
+	btn_matrix={}
+
+	genes={}
+	mutations={}
+
+	chromossome={ --conection between 4 gene slots, stores a mutation
+		activated=false,
+		gene_slots={},
+		genes="",
+		mutation={}
+	}
+
+	gene_slot={
+		used=false,
+		gene={},
+		chromossome={}
+	}
+end
+
+function evolution_update()
+end
+
+function evolution_draw()
+end
+
+function evaluate_chromosssome()
 end
 
 __gfx__

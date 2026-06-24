@@ -7,8 +7,6 @@ __lua__
 
 function _init()
  poke(0x5f2e,1) --needed to be able to use custom palettes
- poke(0x5f2d,0x1)
- poke(0x5f2d,0x2)
  cartdata("microb_io") --cartdata id to store saved data
 
  gene_data_src=""
@@ -98,6 +96,7 @@ function _init()
  x_pressed=false
  o_pressed=false
 
+ level_fx_trail={} --dedicated table for trail particles (for culling)
  level_fx_btm={} --effects that go under the orgs
  level_fx_top={} --effects that go over the orgs
  hud_fx={} --effects that go over the hud
@@ -197,6 +196,13 @@ function game_update()
  end
 
  update_orgs()
+ if (#level_fx_trail>=185) then
+  local cul=#level_fx_trail-185
+  for i=1,cul do
+   del(level_fx_trail,rnd(level_fx_trail))
+  end
+ end
+ upd_fx(level_fx_trail)
 	upd_fx(level_fx_btm)
  upd_fx(level_fx_top)
  upd_fx(hud_fx)
@@ -231,6 +237,7 @@ function game_draw()
 
  draw_matter()
  draw_pickups()
+ draw_fx(level_fx_trail)
  draw_fx(level_fx_btm)
  draw_orgs()
  draw_fx(level_fx_top)
@@ -239,6 +246,8 @@ function game_draw()
 
  if (not porg.dead) draw_hud()
  draw_fx(hud_fx)
+
+ print(#level_fx_trail,20,20,8)
 
  if (evolve_ready and evolve_time<=0) evolve_draw()
  --evolve_draw()
@@ -335,21 +344,22 @@ function create_aiorg()
 	
 	local norg = make_org(spawnx,spawny,1,false)
 	
- -- 0: no ai
- -- 1: passive ai
- -- 2: neutral ai
- -- 3: agressive ai
- --
- -- can change this later to read values from a table/string
- norg.ai.ai_type=0
+ ai_dist={
+  {0,0}, --0: no ai
+  {1,2}, --1: passive
+  {2,5}, --2: neutral
+  {3,3}  --3: agressive
+ }
+ norg.ai.ai_type = get_weighted_val(ai_dist)
+
  --maybe turn these into functions later to save tokens
- if (rchance(0.3)) then
+ if (norg.ai.ai_type==1) then
   --passive ai
   set_ai_params(norg,1,false,rchance(.7),2,rndb_f(1,7))
- elseif (rchance(0.3)) then
+ elseif (norg.ai.ai_type==3) then
   --agressive ai
   set_ai_params(norg,3,true,rchance(.3),3,rndb_f(1,7))
- else
+ elseif (norg.ai.ai_type==2) then
   --neutral ai
   set_ai_params(norg,2,false,rchance(0.5),4,rndb_f(1,9))
  end
@@ -1539,7 +1549,7 @@ end
 function spawn_trail(org)
  local ctable=org.gfx.c_table
  local ltrail_colors={ctable[1],ctable[2],ctable[3]}
- trail(level_fx_btm,org.x+1,org.y+1,org.gfx.sz_nms[1]-2,ltrail_colors,((trail_amount*org.sz_lvl)+2)/3)
+ trail(level_fx_trail,org.x+1,org.y+1,org.gfx.sz_nms[1]-2,ltrail_colors,((trail_amount*org.sz_lvl)+2)/3)
 end
 
 --dash trail effect
@@ -1734,13 +1744,6 @@ function rchance(percent)
 	return chance<=percent
 end
 
-itens={
- {0,0}, --no ai
- {1,2}, --passive
- {2,5}, --neutral
- {3,3} --agressive
-}
-
 --random value with weight
 --receives a list of entries containing numbered indexes
 --[1]: value, [2]: weight
@@ -1759,7 +1762,6 @@ function get_weighted_val(list)
   rndn-=item[2]
  end
 end
-
 
 --restrains move speed so that both axis combined don't exceed the maximum speed
 function normalize_move(org)
