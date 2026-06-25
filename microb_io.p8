@@ -19,7 +19,7 @@ function _init()
 
  game_level=1 --tracks difficulty of the game and availability of resources
 
- max_orgs=15 --max qty of organisms
+ max_orgs=40 --max qty of organisms
  org_spawn_t=0.5 --timer to spawn new organisms
  max_matter=22 --max qty of org. matter
  mat_spawn_t=0.5 --timer to spawn new org. matter
@@ -196,8 +196,8 @@ function game_update()
  end
 
  update_orgs()
- if (#level_fx_trail>=185) then
-  local cul=#level_fx_trail-185
+ if (#level_fx_trail>=150) then
+  local cul=#level_fx_trail-150
   for i=1,cul do
    del(level_fx_trail,rnd(level_fx_trail))
   end
@@ -581,7 +581,6 @@ function move_orgs()
   org_a.y+=org_a.dy
   fix_move_bounds(org_a)
   if (is_inscreen(org_a)) spawn_trail(org_a) --spawns movement trail particles
-  --spawn_trail(org_a)
  end
 
  upd_bg_objects() --updates background objects positions
