@@ -7,8 +7,10 @@ __lua__
 
 ui_btn={
 	name="",
-	selected=false,
-	btype=0
+	focused=false,
+	btype=0,
+	x=0,y=0,w=0,h=0,
+	sx=0,sy=0,sw=0,sh=0
 }
 
 --[[
@@ -57,7 +59,19 @@ end
 --evolution screen state
 
 function evolution_init()
-	btn_matrix={}
+	evo_btn_matrix={
+		{}, --1 buy genes
+		{}, --2 genes [1]
+		{}, --3 mutations [1]
+		{}, --4 genes [2]
+		{}, --5 mutations [2]
+		{}, --6 genes [3]
+		{}, --7 mutations [3]
+		{}, --8 genes [4]
+		{} --9 main buttons
+	}
+
+	chromossomes={}
 
 	genes={}
 	mutations={}
@@ -70,10 +84,42 @@ function evolution_init()
 	}
 
 	gene_slot={
-		used=false,
+		activated=false,
 		gene={},
 		chromossome={}
 	}
+
+ --gene slots
+ local gx,gy
+ local gi=0 --gene index
+ local gri={2,4,6,8}
+ for i,r in pairs(gri) do
+  for c=1,4 do
+  	gi+=1
+   gx=13+(31*(i-1))
+   gy=27+(17*(i-1))
+   evo_btn_matrix[r][c] = make_gene_slot(gx,gy,gi)
+  end
+ end
+
+ --chromossomes and mutation slots
+ local crx,cry
+ local mi=0 --mutation index
+ local cgi={} --chromo gene indexes
+ local cri={3,5,7} --chromo row indexes
+ for i,r in pairs(cri) do
+  for c=1,3 do
+  	mi+=1
+   crx=18+(31*(i-1))
+   cry=32+(17*(i-1))
+   evo_btn_matrix[r][c] = make_mutation_slot(crx+10,cry+3,mi)
+   cgi[1]=mi+(r-1)
+   cgi[2]=mi+r
+   cgi[2]=mi+r+3
+   cgi[4]=mi+r+4
+   chromossomes[mi] = make_chromossome(crx,cry,cgi,evo_btn_matrix[r][c])
+  end
+ end
 
  _update=evolution_update()
  _draw=evolution_draw()
@@ -97,30 +143,69 @@ function evolution_draw()
  rect(17,48,110,65,13)
  fillp()
 
- --chromossomes
- local crx,cry=18,32
- for r=1,3 do
-  for c=1,3 do
-   crx=18+(31*(r-1))
-   cry=32+(17*(c-1))
-   sspr(8,0,30,16,crx,cry) --chromossome x
-   sspr(63,28,10,10,crx+10,cry+3) --mutation slot
-  end
+ for r in all(evo_btn_matrix) do
+ 	for c_btn in all(evo_btn_matrix[r]) do
+ 		
+ 	end
  end
+end
 
- --gene slots
- local gx,gy
- for r=1,4 do
-  for c=1,4 do
-   gx=13+(31*(r-1))
-   gy=27+(17*(c-1))
-   sspr(53,29,9,9,gx,gy)
-  end
- end
+function make_gene_slot(x,y,gene_index)
+	local n_gslot=make_ui_btn("","gene slot",x,y,9,9,true,53,29,{})
+	n_gslot.gene_index=gene_index
+	n_gslot.gene={}
+	n_gslot.activated=(gene_index!=0)
+	return n_gslot
+end
+
+function make_mutation_slot(x,y,mut_index)
+	local n_mslot=make_ui_btn("","mutation slot",x,y,10,10,true,63,28,{})
+	n_mslot.mut_index=mut_index
+	n_mslot.mut={}
+	n_mslot.activated=(mut_index!=0)
+	return n_mslot
+end
+
+function make_chromossome(x,y,gene_indexes,mutation_slot)
+	local n_chromo={
+		x=x,y=y,
+		sx=8,sy=0,sw=30,sh=16,
+		gene_indexes=gene_indexes,
+		genes_l="",
+		mutation_slot=mutation_slot
+	}
+
+	for g_slot in all(n_chromo.gene_slots) do
+		g_slot.chromossome=n_chromo
+	end
+	n_chromo.mutation_slot.chromossome=n_chromo
+
+	return n_chromo
+end
+
+function assign_gene(slot,gene)
+	evaluate_chromo(slot.chromossome)
+end
+
+function delete_gene(slot)
+	evaluate_chromo(slot.chromossome)
+end
+
+function evaluate_chromo(chromossome)
 
 end
 
-function evaluate_chromosssome()
+-->8
+--ui functions
+
+function make_ui_btn(label,btype,x,y,w,h,sprt,sx,sy,c_table)
+	local n_btn={
+		label=label,
+		btype=btype,
+		x=x,y=y,w=w,h=h,
+		sprt=sprt or false,
+		sx=sx,sy=sy,c_table=c_table
+	}
 end
 
 -->8
@@ -129,6 +214,9 @@ end
 function reset_pal()
  pal()
  pal(custom_pal,1)
+end
+
+function color_chromossome()
 end
 
 __gfx__
