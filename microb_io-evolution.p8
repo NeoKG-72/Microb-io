@@ -70,24 +70,29 @@ function evolution_init()
 		{}, --8 genes [4]
 		{} --9 main buttons
 	}
+	
+	f_row,f_col=1,1
+	f_btn={}
 
 	chromossomes={}
 
 	genes={}
 	mutations={}
 
-	chromossome={ --conection between 4 gene slots, stores a mutation
-		activated=false,
-		gene_slots={},
-		genes="",
-		mutation={}
-	}
+	-- chromossome={ --conection between 4 gene slots, stores a mutation
+	-- 	activated=false,
+	-- 	gene_slots={},
+	-- 	genes="",
+	-- 	mutation={}
+	-- }
 
-	gene_slot={
-		activated=false,
-		gene={},
-		chromossome={}
-	}
+	-- gene_slot={
+	-- 	activated=false,
+	-- 	gene={},
+	-- 	chromossome={}
+	-- }
+
+ evo_btn_matrix[1][1] = make_ui_btn("","buy genes",5,5,9,9,true,45,0,{})
 
  --gene slots
  local gx,gy
@@ -96,7 +101,7 @@ function evolution_init()
  for i,r in pairs(gri) do
   for c=1,4 do
   	gi+=1
-   gx=13+(31*(i-1))
+   gx=13+(31*(c-1))
    gy=27+(17*(i-1))
    evo_btn_matrix[r][c] = make_gene_slot(gx,gy,gi)
   end
@@ -110,7 +115,7 @@ function evolution_init()
  for i,r in pairs(cri) do
   for c=1,3 do
   	mi+=1
-   crx=18+(31*(i-1))
+   crx=18+(31*(c-1))
    cry=32+(17*(i-1))
    evo_btn_matrix[r][c] = make_mutation_slot(crx+10,cry+3,mi)
    cgi[1]=mi+(r-1)
@@ -121,11 +126,22 @@ function evolution_init()
   end
  end
 
- _update=evolution_update()
- _draw=evolution_draw()
+ _update=evolution_update
+ _draw=evolution_draw
 end
 
 function evolution_update()
+
+	if (btnp(⬆️)) f_row-=1
+	if (btnp(⬇️)) f_row+=1
+	if (btnp(⬅️)) f_col-=1
+	if (btnp(➡️)) f_col+=1
+	f_row = mid(1,f_row,#evo_btn_matrix)
+	f_col = mid(1,f_col,#evo_btn_matrix[f_row]) 
+	
+	if (f_btn!=nil) f_btn.focused=false
+ f_btn = evo_btn_matrix[f_row][f_col]
+ f_btn.focused = true
 end
 
 function evolution_draw()
@@ -143,15 +159,24 @@ function evolution_draw()
  rect(17,48,110,65,13)
  fillp()
 
- for r in all(evo_btn_matrix) do
- 	for c_btn in all(evo_btn_matrix[r]) do
- 		
+ for chromo in all(chromossomes) do
+  sspr(chromo.sx,chromo.sy,chromo.sw,chromo.sh,chromo.x,chromo.y)
+ end
+
+ for buttons_row in all(evo_btn_matrix) do
+  -- print(#evo_btn_matrix[r],20,20,8)
+ 	for c_btn in all(buttons_row) do
+   --print(c_btn.btype)
+   if (c_btn.focused) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,5,c_btn.x,c_btn.y,false)
+
+ 		sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
+   print(c_btn.label,c_btn.x,c_btn.y,8)
  	end
  end
 end
 
 function make_gene_slot(x,y,gene_index)
-	local n_gslot=make_ui_btn("","gene slot",x,y,9,9,true,53,29,{})
+	local n_gslot=make_ui_btn(gene_index,"gene slot",x,y,9,9,true,53,29,{})
 	n_gslot.gene_index=gene_index
 	n_gslot.gene={}
 	n_gslot.activated=(gene_index!=0)
@@ -159,7 +184,7 @@ function make_gene_slot(x,y,gene_index)
 end
 
 function make_mutation_slot(x,y,mut_index)
-	local n_mslot=make_ui_btn("","mutation slot",x,y,10,10,true,63,28,{})
+	local n_mslot=make_ui_btn(mut_index,"mutation slot",x,y,10,10,true,63,28,{})
 	n_mslot.mut_index=mut_index
 	n_mslot.mut={}
 	n_mslot.activated=(mut_index!=0)
@@ -204,8 +229,11 @@ function make_ui_btn(label,btype,x,y,w,h,sprt,sx,sy,c_table)
 		btype=btype,
 		x=x,y=y,w=w,h=h,
 		sprt=sprt or false,
-		sx=sx,sy=sy,c_table=c_table
+		sx=sx,sy=sy,c_table=c_table,
+  focused=false,selected=false
 	}
+
+ return n_btn
 end
 
 -->8
@@ -217,6 +245,27 @@ function reset_pal()
 end
 
 function color_chromossome()
+end
+
+--draws outline of sprite
+function outl_spr(sx,sy,sw,sh,col_outl,x,y,flp)
+ --zero palette to outline color
+ for c=1,15 do pal(c,col_outl) end
+ 
+ --draw outline
+ sspr(sx,sy,sw,sh,x+1,y,sw,sh,flp)
+ sspr(sx,sy,sw,sh,x-1,y,sw,sh,flp)
+ sspr(sx,sy,sw,sh,x,y+1,sw,sh,flp)
+ sspr(sx,sy,sw,sh,x,y-1,sw,sh,flp)
+ 
+ --reset palette
+ reset_pal()
+end
+
+--draws sprite with outline (only for sprites that never get recolored)
+function outl_spr_d(sx,sy,sw,sh,col_outl,x,y,flp)
+ outl_spr(sx,sy,sw,sh,col_outl,x,y,flp)
+ sspr(sx,sy,sw,sh,x,y,sw,sh,flp)
 end
 
 __gfx__
