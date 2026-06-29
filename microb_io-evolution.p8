@@ -59,6 +59,22 @@ end
 --evolution screen state
 
 function evolution_init()
+	--player data
+ plyr={
+  score_lo=0,score_hi=0, --lower and higher parts of score
+  c_matter=0,
+  t_matter=0,
+  c_nucleos=0,
+  t_nucleos=0,
+  level=1,
+  genes={},
+  stat_mods={}, --stat modifiers calculated from genes and mutations
+  mutations={},
+  pas_muts={}, --passive mutations
+  act_muts={}, --active mutations
+  emutation=1, --currently equipped mutation
+ }
+
 	evo_btn_matrix={
 		{}, --1 buy genes
 		{}, --2 genes [1]
@@ -78,20 +94,7 @@ function evolution_init()
 
 	genes={}
 	mutations={}
-
-	-- chromossome={ --conection between 4 gene slots, stores a mutation
-	-- 	activated=false,
-	-- 	gene_slots={},
-	-- 	genes="",
-	-- 	mutation={}
-	-- }
-
-	-- gene_slot={
-	-- 	activated=false,
-	-- 	gene={},
-	-- 	chromossome={}
-	-- }
-
+	
  evo_btn_matrix[1][1] = make_ui_btn("","buy genes",5,5,9,9,true,45,0,{})
 
  --gene slots

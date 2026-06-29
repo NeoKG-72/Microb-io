@@ -51,6 +51,7 @@ function _init()
   level=1,
   genes={},
   stat_mods={}, --stat modifiers calculated from genes and mutations
+  mutations={},
   pas_muts={}, --passive mutations
   act_muts={}, --active mutations
   emutation=1, --currently equipped mutation
@@ -121,9 +122,9 @@ function save_game()
  dset(5,plyr.score_lo) --lower digits of score
  dset(6,plyr.score_hi) --higher digits of score
 
- -- for i=12,27 do --genes
- --  dset(i,plyr.genes[i-11])
- -- end
+ for i=12,27 do --genes
+  dset(i,plyr.genes[i-11])
+ end
  -- for i=28,36 do --mutations
  --  dset(i,plyr)
  -- end
