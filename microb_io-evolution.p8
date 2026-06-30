@@ -5,14 +5,6 @@ __lua__
 --by neo_kg
 --title and evolution cart
 
-ui_btn={
-	name="",
-	focused=false,
-	btype=0,
-	x=0,y=0,w=0,h=0,
-	sx=0,sy=0,sw=0,sh=0
-}
-
 --[[
 example of cycling between buttons
 
@@ -76,15 +68,11 @@ function evolution_init()
  }
 
 	evo_btn_matrix={
-		{}, --1 buy genes
-		{}, --2 genes [1]
-		{}, --3 mutations [1]
-		{}, --4 genes [2]
-		{}, --5 mutations [2]
-		{}, --6 genes [3]
-		{}, --7 mutations [3]
-		{}, --8 genes [4]
-		{} --9 main buttons
+		{},{},{},{},{},{},
+	}
+
+	evo_mut_matrix={
+		{},{},{}
 	}
 	
 	f_row,f_col=1,1
@@ -95,17 +83,17 @@ function evolution_init()
 	genes={}
 	mutations={}
 	
- evo_btn_matrix[1][1] = make_ui_btn("","buy genes",5,5,9,9,true,45,0,{})
+ evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,5,5,9,9,true,45,0,{})
 
  --gene slots
  local gx,gy
  local gi=0 --gene index
  local gri={2,4,6,8}
- for i,r in pairs(gri) do
+ for r=2,5 do
   for c=1,4 do
   	gi+=1
    gx=13+(31*(c-1))
-   gy=27+(17*(i-1))
+   gy=27+(17*(r-2))
    evo_btn_matrix[r][c] = make_gene_slot(gx,gy,gi)
   end
  end
@@ -120,12 +108,12 @@ function evolution_init()
   	mi+=1
    crx=18+(31*(c-1))
    cry=32+(17*(i-1))
-   evo_btn_matrix[r][c] = make_mutation_slot(crx+10,cry+3,mi)
+   evo_mut_matrix[i][c] = make_mutation_slot(crx+10,cry+3,mi)
    cgi[1]=mi+(r-1)
    cgi[2]=mi+r
    cgi[2]=mi+r+3
    cgi[4]=mi+r+4
-   chromossomes[mi] = make_chromossome(crx,cry,cgi,evo_btn_matrix[r][c])
+   chromossomes[mi] = make_chromossome(crx,cry,cgi,evo_mut_matrix[i][c])
   end
  end
 
@@ -134,17 +122,24 @@ function evolution_init()
 end
 
 function evolution_update()
-
-	if (btnp(⬆️)) f_row-=1
-	if (btnp(⬇️)) f_row+=1
-	if (btnp(⬅️)) f_col-=1
-	if (btnp(➡️)) f_col+=1
-	f_row = mid(1,f_row,#evo_btn_matrix)
-	f_col = mid(1,f_col,#evo_btn_matrix[f_row]) 
 	
-	if (f_btn!=nil) f_btn.focused=false
- f_btn = evo_btn_matrix[f_row][f_col]
- f_btn.focused = true
+	local nf_row,nf_col = f_row,f_col
+	local lst_row = f_row
+
+	if (btnp(⬆️)) nf_row-=1
+	if (btnp(⬇️)) nf_row+=1
+	if (btnp(⬅️)) nf_col-=1
+	if (btnp(➡️)) nf_col+=1
+	nf_row = mid(1,nf_row,#evo_btn_matrix)
+	nf_col = mid(1,nf_col,#evo_btn_matrix[f_row])
+	
+	f_row = nf_row
+	f_col = nf_col
+
+	if (f_btn!=nil) f_btn.focused = false
+	f_btn = evo_btn_matrix[nf_row][nf_col]
+	if (f_btn!=nil) f_btn.focused = true
+
 end
 
 function evolution_draw()
@@ -167,19 +162,26 @@ function evolution_draw()
  end
 
  for buttons_row in all(evo_btn_matrix) do
-  -- print(#evo_btn_matrix[r],20,20,8)
+
  	for c_btn in all(buttons_row) do
-   --print(c_btn.btype)
-   if (c_btn.focused) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,5,c_btn.x,c_btn.y,false)
+   if (c_btn.focused) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
 
  		sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
    print(c_btn.label,c_btn.x,c_btn.y,8)
  	end
  end
+
+ for mutations_row in all(evo_mut_matrix) do
+
+ 	for c_mut in all(mutations_row) do
+ 		sspr(c_mut.sx,c_mut.sy,c_mut.w,c_mut.h,c_mut.x,c_mut.y)
+   print(c_mut.label,c_mut.x,c_mut.y,8)
+ 	end
+ end
 end
 
 function make_gene_slot(x,y,gene_index)
-	local n_gslot=make_ui_btn(gene_index,"gene slot",x,y,9,9,true,53,29,{})
+	local n_gslot=make_ui_btn(gene_index,"gene slot",true,x,y,9,9,true,53,29,{})
 	n_gslot.gene_index=gene_index
 	n_gslot.gene={}
 	n_gslot.activated=(gene_index!=0)
@@ -187,7 +189,7 @@ function make_gene_slot(x,y,gene_index)
 end
 
 function make_mutation_slot(x,y,mut_index)
-	local n_mslot=make_ui_btn(mut_index,"mutation slot",x,y,10,10,true,63,28,{})
+	local n_mslot=make_ui_btn(mut_index,"mutation slot",false,x,y,10,10,true,63,28,{})
 	n_mslot.mut_index=mut_index
 	n_mslot.mut={}
 	n_mslot.activated=(mut_index!=0)
@@ -226,14 +228,14 @@ end
 -->8
 --ui functions
 
-function make_ui_btn(label,btype,x,y,w,h,sprt,sx,sy,c_table)
+function make_ui_btn(label,btype,focusable,x,y,w,h,sprt,sx,sy,c_table)
 	local n_btn={
 		label=label,
 		btype=btype,
 		x=x,y=y,w=w,h=h,
 		sprt=sprt or false,
 		sx=sx,sy=sy,c_table=c_table,
-  focused=false,selected=false
+  focusable=focusable,focused=false,selected=false
 	}
 
  return n_btn
@@ -269,6 +271,24 @@ end
 function outl_spr_d(sx,sy,sw,sh,col_outl,x,y,flp)
  outl_spr(sx,sy,sw,sh,col_outl,x,y,flp)
  sspr(sx,sy,sw,sh,x,y,sw,sh,flp)
+end
+
+-->8
+--auxiliar functions
+
+--converts a number from an interval to another
+function map_range(in_value,in_min,in_max,out_min,out_max,in_bounds)
+ local value=((in_value-in_min)/(in_max-in_min))*(out_max-out_min)+out_min
+
+ --returns the base value
+ if (not in_bounds) return value
+
+ --returns the value restricted to the specified interval
+ if (out_min<out_max) then
+  return max(min(value,out_max),out_min)
+ else
+  return max(min(value,out_min),out_max)
+ end
 end
 
 __gfx__
