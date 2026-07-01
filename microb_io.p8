@@ -328,6 +328,7 @@ function make_org(x,y,l,player)
 			c_table={14,8,2,5}, --default color table is red
 			sz_nms={} --contains coords of sprites from size level
   },
+  trail_ff=false,
   ai={} --stores data needed for org ai and behavior
 	}
 	
@@ -581,7 +582,8 @@ function move_orgs()
   org_a.x+=org_a.dx
   org_a.y+=org_a.dy
   fix_move_bounds(org_a)
-  if (is_inscreen(org_a)) spawn_trail(org_a) --spawns movement trail particles
+  org_a.trail_ff = not org_a.trail_ff
+  if (is_inscreen(org_a) and org_a.trail_ff) spawn_trail(org_a) --spawns movement trail particles
  end
 
  upd_bg_objects() --updates background objects positions
@@ -1384,7 +1386,7 @@ ncam_x=0
 ncam_y=0
 camx_spd=0
 camy_spd=0
-trail_amount = 0.5
+trail_amount = 0.2
 org_c_ofstx,org_c_ofsty=-62,-62 --offset from center of porg
 
 --smooths camera movement to follow in front of porg
@@ -1432,7 +1434,7 @@ function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,oval,fill,c_table)
   sprit=false,
   txt=false,
   oval=oval,
-		r=r,
+		r=r or 1,
   --fill=fill, --wether it is a filled circle or a hollow one
   fill=fill, --0: filled, 1: checkered, 2: hollow
 		c=0,
@@ -1453,6 +1455,7 @@ function add_sprfx(fx_table,x,y,die,dx,dy,grav,sx,sy,sw,sh,outl_col)
   sprit=true,
   txt=false,
   sx=sx,sy=sy,sw=sw,sh=sh,
+  r=(sw!=nil) and sw or 1,
   outl_col=outl_col
  }
  add(fx_table,fx)
@@ -1464,7 +1467,7 @@ function upd_fx(fx_table)
 		
 		--lifetime
 		fx.t+=1
-		if fx.t>fx.die then del(fx_table,fx) end
+		if (fx.t>fx.die or (not is_fxinscreen(fx))) then del(fx_table,fx) end
 		
   if (not fx.sprit) then --if fx is dot/circle, set color
  		if fx.t/fx.die < 1/#fx.c_table then
@@ -1538,8 +1541,8 @@ function trail(fx_table,x,y,w,c_table,num)
 			0, --gravity
 			false, --grow
 			false, --shrink
-			1, --radius
-   true, --oval
+			1.5, --radius
+   false, --oval
    0, --fill
 			c_table --color table
 		)
@@ -1549,7 +1552,7 @@ end
 function spawn_trail(org)
  local ctable=org.gfx.c_table
  local ltrail_colors={ctable[1],ctable[2],ctable[3]}
- trail(level_fx_trail,org.x+1,org.y+1,org.gfx.sz_nms[1]-2,ltrail_colors,((trail_amount*org.sz_lvl)+2)/3)
+ trail(level_fx_trail,org.x+1,org.y+1,org.gfx.sz_nms[1]-2,ltrail_colors,((trail_amount*org.sz_lvl)+1)/3)
 end
 
 --dash trail effect
@@ -1724,7 +1727,12 @@ end
 
 --checks if the org is inside of camera view
 function is_inscreen(org)
- return rect_circ_colis(cam_x,cam_y,127,127,org.cx,org.cy,org.r,128)
+ return rect_circ_colis(cam_x,cam_y,127,127,org.cx,org.cy,org.r,64)
+end
+
+--checks if the fx is inside of camera view
+function is_fxinscreen(fx)
+ return rect_circ_colis(cam_x,cam_y,127,127,fx.x,fx.y,fx.r,64)
 end
 
 -->8
