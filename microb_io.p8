@@ -19,9 +19,9 @@ function _init()
 
  game_level=1 --tracks difficulty of the game and availability of resources
 
- max_orgs=40 --max qty of organisms
+ max_orgs=35 --max qty of organisms
  org_spawn_t=0.5 --timer to spawn new organisms
- max_matter=22 --max qty of org. matter
+ max_matter=30 --max qty of org. matter
  mat_spawn_t=0.5 --timer to spawn new org. matter
  max_pickups=2 --max qty of pickups
  pickup_spawn_t=10 --timer to spawn new pickups
@@ -248,7 +248,9 @@ function game_draw()
  if (not porg.dead) draw_hud()
  draw_fx(hud_fx)
 
- print(#level_fx_trail,20,20,8)
+ --print(#level_fx_trail,20,20,8)
+ print("orgs: "..#level_orgs,2,30,8)
+ print("matter: "..#level_matter,2,36,8)
 
  if (evolve_ready and evolve_time<=0) evolve_draw()
  --evolve_draw()
@@ -354,7 +356,6 @@ function create_aiorg()
  }
  norg.ai.ai_type = get_weighted_val(ai_dist)
 
- --maybe turn these into functions later to save tokens
  if (norg.ai.ai_type==1) then
   --passive ai
   set_ai_params(norg,1,false,rchance(.7),2,rndb_f(1,7))
@@ -879,7 +880,7 @@ end
 --drawing orgs
 function draw_orgs()
 	for org in all(level_orgs) do
-		if (not org.dead and is_inscreen(org)) then
+		if ((not org.dead) and is_inscreen(org)) then
    --recolor sprites
    set_org_pal(org)
 
@@ -994,7 +995,6 @@ end
 
 --reads the equiped mutations -passive and active- and assigns them
 function equip_mutations()
-
 end
 
 --cycles the selected ability
@@ -1104,43 +1104,40 @@ end
 function evolve()
  sfx(-1) --stop sounds on all channels
  sfx(33) --play evolution music
- _update = evolve_update()
  save_game()
+ _update = evolve_update()
 end
 
 -->8
 --org. matter functions
 
 function make_matter(x,y,size,qty)
-	local nmatter={
-		x=x,y=y,
-		size=size or 0,
-		qty=qty or 1+size
-	}
-	return nmatter
+ local nmatter={
+  x=x,y=y,
+  size=size or 0,
+  qty=qty or 1+size
+ }
+ return nmatter
 end
 
 --spawns org. matter on game world
 function create_matter()
  local spawnx=rndb_f(up_crnr,lo_crnr)
  local spawny=rndb_f(up_crnr,lo_crnr)
-	local nmatter=make_matter(spawnx,spawny,rndb_f(1,4))
-	add(level_matter,nmatter)
+ local nmatter=make_matter(spawnx,spawny,rndb_f(1,4))
+ add(level_matter,nmatter)
 end
 
 function draw_matter()
- local sx,sy,sd,uc
+ local sx,sy,sd,uc=0,0,0,0
+ local mat_spr_src="76,11,1,0|78,10,3,1|81,9,5,2|86,8,7,3"
+ local spr_tbl=ssplit(mat_spr_src,"|",",")
 	for dmatter in all(level_matter) do
-  --probably change this later to read from a table
-  if (dmatter.size==1) then
-   sx,sy,sd,uc=76,11,1,0
-  elseif (dmatter.size==2) then
-   sx,sy,sd,uc=78,10,3,1
-  elseif (dmatter.size==3) then
-   sx,sy,sd,uc=81,9,5,2
-  elseif (dmatter.size==4) then
-   sx,sy,sd,uc=86,8,7,3
-  end
+  local sz = dmatter.size
+  sx=spr_tbl[sz][1]
+  sy=spr_tbl[sz][2]
+  sd=spr_tbl[sz][3]
+  uc=spr_tbl[sz][4]
   sspr(sx,sy,sd,sd,dmatter.x-uc,dmatter.y-uc)
 	end
 end
@@ -1509,17 +1506,19 @@ function draw_fx(fx_table)
  			pset(fx.x,fx.y,fx.c)
  		else
     if (fx.fill==1) fillp(▒)
-    if (fx.oval) then
+    if (fx.oval) then --oval
+     local params={fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c}
      if (fx.fill==0 or fx.fill==1) then
-      ovalfill(fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c)
+      ovalfill(unpack(params))
   			else
-      oval(fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c)
+      oval(unpack(params))
      end
-    else
+    else --circle
+     local params={fx.x,fx.y,fx.r,fx.c}
      if (fx.fill==0 or fx.fill==1) then
-      circfill(fx.x,fx.y,fx.r,fx.c)
+      circfill(unpack(params))
      else
-      circ(fx.x,fx.y,fx.r,fx.c)
+      circ(unpack(params))
      end
     end
  		end
@@ -1543,7 +1542,7 @@ function trail(fx_table,x,y,w,c_table,num)
 			false, --shrink
 			1.5, --radius
    false, --oval
-   0, --fill
+   2, --fill
 			c_table --color table
 		)
 	end
