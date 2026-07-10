@@ -11,7 +11,7 @@ function _init()
 
  gene_data_src=""
  gene_data={}
- mutation_data_src=""
+ mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|5|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
  mutation_data=sssplit(mutation_data_src,"#","|",",")
 
  custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
@@ -393,39 +393,13 @@ function create_playerorg()
   hardened=false
  }
 
- add(plyr.act_muts,
-  make_mutation("intangible",true,"",0,0,20,10,89,46,86,40,{1,5},30,31,4)
- )
- add(plyr.act_muts,
-  make_mutation("cloak",true,"",0,0,20,10,102,46,104,40,{1,5},30,31,4)
- )
- add(plyr.act_muts,
-  make_mutation("pressure",true,"",0,0,20,10,115,72,110,40,{10,9},30,31,4)
- )
- add(plyr.act_muts,
-  make_mutation("dash attack",true,"",0,0,5,0,115,46,122,40,{8,2},30,31,2)
- )
- add(plyr.act_muts,
-  make_mutation("spore burst",true,"",0,0,10,0,102,59,98,40,{8,2},30,31,3)
- )
- add(plyr.act_muts,
-  make_mutation("dash escape",true,"",0,0,5,0,115,59,116,40,{13,1},30,31,1)
- )
- add(plyr.act_muts,
-  make_mutation("propulsion",true,"",-1,2,20,7,115,59,116,40,{13,1},30,31,4)
- )
- add(plyr.act_muts,
-  make_mutation("spikes",true,"",-1,2,20,7,115,59,116,40,{13,1},30,31,4)
- )
- add(plyr.act_muts,
-  make_mutation("hardened",true,"",-1,2,20,7,115,59,116,40,{13,1},30,31,4)
- )
- add(plyr.pas_muts,
-  make_mutation("enhanced metabolism",false,"",0,0,0,0,102,59,98,40,{8,2})
- )
- add(plyr.pas_muts,
-  make_mutation("cytotoxic membrane",false,"",0,0,0,0,115,59,116,40,{12,1})
- )
+ for i=1,9 do
+  add(plyr.act_muts,make_mutation(unpack(mutation_data[i])))
+ end
+
+ for i=10,11 do
+  add(plyr.pas_muts,make_mutation(unpack(mutation_data[i])))
+ end
 
 	add(level_orgs,porg)
 end
@@ -1916,6 +1890,7 @@ function sssplit(str,char_a,char_b,char_c)
   f_tbl[i] = split(f_tbl[i],char_b)
   for ii=1,#f_tbl[i] do
    f_tbl[i][ii] = split(f_tbl[i][ii],char_c)
+   if (#f_tbl[i][ii] == 1) f_tbl[i][ii] = f_tbl[i][ii][1]
   end
  end
  return f_tbl
