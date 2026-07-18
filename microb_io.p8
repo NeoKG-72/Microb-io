@@ -9,8 +9,8 @@ function _init()
  poke(0x5f2e,1) --needed to be able to use custom palettes
  cartdata("microb_io") --cartdata id to store saved data
 
- gene_data_src=""
- gene_data={}
+ gene_data_src="a|3|0.05|4|0.03|5|2|8,8#b|4|0.05|1|0.03|7|2|8,8#c|2|0.05|3|0.03|10|2|8,8#d|1|0.05|2|0.03|15|2|8,8"
+ gene_data=sssplit(gene_data_src,"#","|",",")
  mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|5|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
  mutation_data=sssplit(mutation_data_src,"#","|",",")
 

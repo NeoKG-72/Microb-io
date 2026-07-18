@@ -23,8 +23,33 @@ function _init()
 	poke(0x5f2e,1) --needed to be able to use custom palettes
  cartdata("microb_io") --cartdata id to store saved data
 
+ gene_data_src="a|3|0.05|4|0.03|5|2|8,8#b|4|0.05|1|0.03|7|2|8,8#c|2|0.05|3|0.03|10|2|8,8#d|1|0.05|2|0.03|15|2|8,8"
+ gene_data=sssplit(gene_data_src,"#","|",",")
+ mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|5|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
+ mutation_data=sssplit(mutation_data_src,"#","|",",")
+
  custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
  reset_pal()
+ x_pressed = false
+ o_pressed = false
+
+ --player data at game start
+ plyr={
+  score_lo=0,score_hi=0, --lower and higher parts of score
+  c_matter=0,
+  t_matter=0,
+  c_nucleos=0,
+  t_nucleos=0,
+  level=1,
+  genes={},
+  stat_mods={}, --stat modifiers calculated from genes and mutations
+  mutations={},
+  pas_muts={}, --passive mutations
+  act_muts={}, --active mutations
+  emutation=1, --currently equipped mutation
+ }
+ n_act_muts=0
+ n_pas_muts=0
 
  evolution_init()
 end
@@ -79,6 +104,7 @@ function evolution_init()
 	f_btn={}
 
 	chromossomes={}
+ gene_slots={}
 
 	genes={}
 	mutations={}
@@ -95,6 +121,7 @@ function evolution_init()
    gx=13+(31*(c-1))
    gy=27+(17*(r-2))
    evo_btn_matrix[r][c] = make_gene_slot(gx,gy,gi)
+   gene_slots[gi] = evo_btn_matrix[r][c]
   end
  end
 
@@ -116,6 +143,15 @@ function evolution_init()
    chromossomes[mi] = make_chromossome(crx,cry,cgi,evo_mut_matrix[i][c])
   end
  end
+
+ assign_gene(1,4)
+ assign_gene(6,1)
+ assign_gene(2,4)
+ assign_gene(4,2)
+ -- plyr.genes[1] = make_gene(unpack(gene_data[4]))
+ -- plyr.genes[6] = make_gene(unpack(gene_data[1]))
+ -- plyr.genes[2] = make_gene(unpack(gene_data[4]))
+ -- plyr.genes[4] = make_gene(unpack(gene_data[2]))
 
  _update=evolution_update
  _draw=evolution_draw
@@ -139,6 +175,19 @@ function evolution_update()
 	if (f_btn!=nil) f_btn.focused = false
 	f_btn = evo_btn_matrix[nf_row][nf_col]
 	if (f_btn!=nil) f_btn.focused = true
+
+ if (btnp(❎)) then --select
+  x_pressed=true
+  if (f_btn.btype=="gene slot") then assign_gene(f_btn.gene_index,3) end
+  gene_slot_menu_open()
+ else
+  x_pressed=false
+ end
+ if (btnp(🅾️)) then --back
+  o_pressed=true
+ else
+  o_pressed=false
+ end
 
 end
 
@@ -175,10 +224,25 @@ function evolution_draw()
  print_outl("0001",7,5,true,16,17)
 end
 
+function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,c_table)
+ ngene = {
+  name=name,
+  stat_increased=stat_increased,
+  num_increase=num_increase,
+  stat_decreased=stat_decreased,
+  num_decrease=num_decrease,
+  cost=cost,
+  c_table=c_table 
+ }
+ return ngene
+end
+
 function make_gene_slot(x,y,gene_index)
 	local n_gslot=make_ui_btn(gene_index,"gene slot",true,x,y,9,9,true,53,29,{})
 	n_gslot.gene_index=gene_index
-	n_gslot.gene={}
+	n_gslot.gene_id=""
+ n_gslot.gene=nil
+ n_gslot.chromossome={}
 	n_gslot.activated=(gene_index!=0)
 	return n_gslot
 end
@@ -196,20 +260,25 @@ function make_chromossome(x,y,gene_indexes,mutation_slot)
 		x=x,y=y,
 		sx=8,sy=0,sw=30,sh=16,
 		gene_indexes=gene_indexes,
+  gene_slots={1,2,3,4},
 		genes_l="",
 		mutation_slot=mutation_slot
 	}
 
-	for g_slot in all(n_chromo.gene_slots) do
-		g_slot.chromossome=n_chromo
-	end
+ for i=1,#n_chromo.gene_indexes do
+  gene_slots[i].chromossome=n_chromo
+ end
 	n_chromo.mutation_slot.chromossome=n_chromo
 
 	return n_chromo
 end
 
-function assign_gene(slot,gene)
-	evaluate_chromo(slot.chromossome)
+function assign_gene(gene_index,gene_id)
+ local gene = make_gene(unpack(gene_data[gene_id]))
+ gene_slots[gene_index].gene_id = gene_id
+ gene_slots[gene_index].gene = gene
+ plyr.genes[gene_index] = gene
+	evaluate_chromo(gene_slots[gene_index].chromossome)
 end
 
 function delete_gene(slot)
@@ -242,12 +311,50 @@ function draw_ui_btns(btn_list)
    if (c_btn.sprt) then
     if (c_btn.focused) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
     sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
+
+    if (c_btn.btype=="gene slot" and c_btn.gene!=nil) then
+     print(c_btn.gene.name,c_btn.x,c_btn.y,8)
+    end
    else
     print(c_btn.label,c_btn.x,c_btn.y,8)
    end
    --print(c_btn.label,c_btn.x,c_btn.y,8)
   end
  end
+end
+
+function gene_slot_menu_open()
+ x_pressed = false
+ o_pressed = false
+
+ gene_slot_menu_btns={
+  --make_ui_btn("")
+ }
+
+ _update = gene_slot_menu_update
+ _draw = gene_slot_menu_draw
+end
+
+function gene_slot_menu_update()
+ 
+ if (btnp(❎)) then --select
+  x_pressed=true
+ else
+  x_pressed=false
+ end
+ if (btnp(🅾️)) then --back
+  o_pressed=true
+  _update = evolution_update
+  _draw = evolution_draw
+ else
+  o_pressed=false
+ end
+
+end
+
+function gene_slot_menu_draw()
+ evolution_draw()
+ print("superposed state",20,20,7)
 end
 
 -->8
@@ -315,6 +422,42 @@ function map_range(in_value,in_min,in_max,out_min,out_max,in_bounds)
   return max(min(value,out_min),out_max)
  end
 end
+
+
+function read_args(str)
+ return unpack(split(str))
+end
+
+--2 layer split()
+function ssplit(str,char_a,char_b)
+ local f_tbl=split(str,char_a)
+ for i=1,#f_tbl do
+  f_tbl[i] = split(f_tbl[i],char_b)
+ end
+ return f_tbl
+end
+
+--3 layer split()
+function sssplit(str,char_a,char_b,char_c)
+ local f_tbl=split(str,char_a)
+ for i=1,#f_tbl do
+  f_tbl[i] = split(f_tbl[i],char_b)
+  for ii=1,#f_tbl[i] do
+   f_tbl[i][ii] = split(f_tbl[i][ii],char_c)
+   if (#f_tbl[i][ii] == 1) f_tbl[i][ii] = f_tbl[i][ii][1]
+  end
+ end
+ return f_tbl
+end
+
+function replace_char(str,find,replace)
+ local fstring=""
+ for i=1,#str do
+  if (str[i]==find) then fstring..=replace else fstring..=str[i] end
+ end 
+ return fstring
+end
+
 
 __gfx__
 000000000777777000000000000000077777708800000000000000000000000012300dd0dd0007770000000000c0000000880000000c00000002222222000000
