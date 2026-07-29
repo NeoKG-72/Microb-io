@@ -1016,7 +1016,7 @@ function dash_attack(org)
  for i=1,4 do
   local hx=cx+(((org.cx-cx)/4)*i)+(4-i)
   local hy=cy+(((org.cy-cy)/4)*i)+(4-i)
-  local hr=3+(3*(i-1))
+  local hr=2+(3*(i-1))
   hit_sphere(org,hx,hy,hr,cdmg,true,true,150,true)
  end
 
