@@ -101,6 +101,7 @@ function evolution_init()
 	}
 	
 	f_row,f_col=1,1
+  evo_f_row,evo_f_col=1,1
 	f_btn={}
 
 	chromossomes={}
@@ -159,40 +160,25 @@ end
 
 function evolution_update()
 	
-	local nf_row,nf_col = f_row,f_col
-	local lst_row = f_row
+  cycle_ui_btns(evo_btn_matrix)
+  evo_f_row = f_row
+  evo_f_col = f_col
 
-	if (btnp(⬆️)) nf_row-=1
-	if (btnp(⬇️)) nf_row+=1
-	if (btnp(⬅️)) nf_col-=1
-	if (btnp(➡️)) nf_col+=1
- if (btnp(⬆️) or btnp(⬇️) or btnp(⬅️) or btnp(➡️)) sfx(8)
-	nf_row = mid(1,nf_row,#evo_btn_matrix)
-	nf_col = mid(1,nf_col,#evo_btn_matrix[f_row])
-	
-	f_row = nf_row
-	f_col = nf_col
-
-	if (f_btn!=nil) f_btn.focused = false
-	f_btn = evo_btn_matrix[nf_row][nf_col]
-	if (f_btn!=nil) f_btn.focused = true
-
- if (btnp(❎)) then --select
+  if (btnp(❎)) then --select
   x_pressed=true
   if (f_btn.btype=="gene slot") then
    --assign_gene(f_btn.gene_index,3)
    gene_slot_menu_open(gene_slots[f_btn.gene_index])
   end
 
- else
-  x_pressed=false
- end
- if (btnp(🅾️)) then --back
-  o_pressed=true
- else
-  o_pressed=false
- end
-
+  else
+    x_pressed=false
+  end
+  if (btnp(🅾️)) then --back
+    o_pressed=true
+  else
+    o_pressed=false
+  end
 end
 
 function evolution_draw()
@@ -290,7 +276,64 @@ function delete_gene(slot)
 end
 
 function evaluate_chromo(chromossome)
+end
 
+function gene_slot_menu_open(f_gene_slot)
+ x_pressed = false
+ o_pressed = false
+ f_row,f_col = 1,1
+
+ --coords for the gene slot menu
+ gsm_x = f_gene_slot.x-15
+ gsm_y = f_gene_slot.y+10
+
+ gene_slot_menu_btns={}
+ if (f_gene_slot.gene!=nil) then
+  gene_slot_menu_btns = {{},{},{},{}}
+  add(gene_slot_menu_btns[1],make_ui_btn("move","move gene",true,gsm_x+4,gsm_y+4,10,5,false,0,0,{}))
+  add(gene_slot_menu_btns[2],make_ui_btn("swap","swap gene",true,gsm_x+4,gsm_y+10,10,5,false,0,0,{}))
+  add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",true,gsm_x+4,gsm_y+16,10,5,false,0,0,{}))
+  add(gene_slot_menu_btns[4],make_ui_btn("discard","discard gene",true,gsm_x+4,gsm_y+22,10,5,false,0,0,{}))
+  
+  gsm_w = 35
+  gsm_h = 31
+ else
+  gene_slot_menu_btns = {{}}
+  add(gene_slot_menu_btns[1],make_ui_btn("add gene","add gene",true,gsm_x+4,gsm_y+4,10,5,false,0,0,{}))
+ 
+  gsm_w = 39
+  gsm_h = 13
+ end
+
+ _update = gene_slot_menu_update
+ _draw = gene_slot_menu_draw
+end
+
+function gene_slot_menu_update()
+ 
+  cycle_ui_btns(gene_slot_menu_btns)
+
+  if (btnp(❎)) then --select
+    x_pressed=true
+  else
+    x_pressed=false
+  end
+  if (btnp(🅾️)) then --back
+    o_pressed=true
+    f_row = evo_f_row
+    f_col = evo_f_col
+    _update = evolution_update
+    _draw = evolution_draw
+  else
+    o_pressed=false
+  end
+end
+
+function gene_slot_menu_draw()
+ evolution_draw()
+
+ draw_panel(gsm_x,gsm_y,gsm_w,gsm_h)
+ draw_ui_btns(gene_slot_menu_btns)
 end
 
 -->8
@@ -320,49 +363,81 @@ function draw_ui_btns(btn_list)
      print(c_btn.gene.name,c_btn.x+3,c_btn.y+2,8)
     end
    else
-    print(c_btn.label,c_btn.x,c_btn.y,8)
+    --print(c_btn.label,c_btn.x,c_btn.y,7)
+    if (c_btn.focused) then
+      print_outl(c_btn.label,7,5,true,c_btn.x,c_btn.y)
+    else
+      print_outl(c_btn.label,7,"d",true,c_btn.x,c_btn.y)
+    end
    end
    --print(c_btn.label,c_btn.x,c_btn.y,8)
   end
  end
 end
 
-function gene_slot_menu_open(f_gene_slot)
- x_pressed = false
- o_pressed = false
+function cycle_ui_btns(btn_matrix)
+  local nf_row,nf_col = f_row,f_col
+  local lst_row = f_row
 
- gene_slot_menu_btns={}
- if (f_gene_slot.gene!=nil) then
+  if (btnp(⬆️)) nf_row-=1
+  if (btnp(⬇️)) nf_row+=1
+  if (btnp(⬅️)) nf_col-=1
+  if (btnp(➡️)) nf_col+=1
+  if (btnp(⬆️) or btnp(⬇️) or btnp(⬅️) or btnp(➡️)) sfx(8)
+  nf_row = min(mid(1,nf_row,#btn_matrix),#btn_matrix)
+  nf_col = min(mid(1,nf_col,#btn_matrix[f_row]),#btn_matrix[f_row])
+  
+  f_row = nf_row
+  f_col = nf_col
 
- else
-  add(gene_slot_menu_btns,make_ui_btn
- end
-
- _update = gene_slot_menu_update
- _draw = gene_slot_menu_draw
+  if (f_btn!=nil) f_btn.focused = false
+  f_btn = btn_matrix[nf_row][nf_col]
+  if (f_btn!=nil) f_btn.focused = true
 end
 
-function gene_slot_menu_update()
- 
- if (btnp(❎)) then --select
-  x_pressed=true
- else
-  x_pressed=false
- end
- if (btnp(🅾️)) then --back
-  o_pressed=true
-  _update = evolution_update
-  _draw = evolution_draw
- else
-  o_pressed=false
- end
+--[[
+corners:
+tl: 18,80 6x6
+tr: 24,80 6x6
+bl: 18,86 6x6
+br: 24,86 6x6
+edges:
+t: 23,80 2x6
+r: 24,85 6x2
+b: 23,86 2x6
+l: 18,85 6x2
 
-end
+min size: 12x12
+col core: 6
+]]
+function draw_panel(x,y,w,h)
+  local panel_w = max(w,12)
+  local panel_h = max(h,12)
+  local panel_edge_w = max(w-12,0)
+  local panel_edge_h = max(h-12,0)
+  local panel_core_w = panel_edge_w
+  local panel_core_h = panel_edge_h
 
-function gene_slot_menu_draw()
- evolution_draw()
- print("superposed state",20,20,7)
- draw_ui_btns(gene_slot_menu_btns)
+  --rectfill(x,y,x+panel_w-1,y+panel_h-1,8)
+
+  sspr(18,80,6,6,x,y) --top left corner
+  sspr(24,80,6,6,x+panel_w-6,y) --top right corner
+  sspr(18,86,6,6,x,y+panel_h-6) --bottom left corner
+  sspr(24,86,6,6,x+panel_w-6,y+panel_h-6) --bottom right corner
+
+  if (panel_edge_w>0) then
+    sspr(23,80,2,6,x+6,y,panel_edge_w,6) --top edge
+    sspr(23,86,2,6,x+6,y+panel_h-6,panel_edge_w,6) --bottom edge
+  end
+  if (panel_edge_h>0) then
+    sspr(18,85,6,2,x,y+6,6,panel_edge_h) --left edge
+    sspr(24,85,6,2,x+panel_w-6,y+6,6,panel_edge_h) --right edge
+  end
+
+  if (panel_core_h>0 and panel_core_w>0) then
+    rectfill(x+6,y+6,x+panel_w-6,y+panel_h-6,6)
+  end
+
 end
 
 -->8
