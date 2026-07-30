@@ -33,6 +33,9 @@ function _init()
  x_pressed = false
  o_pressed = false
 
+ prev_update = _update
+ prev_draw = _draw
+
  --player data at game start
  plyr={
   score_lo=0,score_hi=0, --lower and higher parts of score
@@ -107,15 +110,20 @@ function evolution_init()
 
 	chromossomes={}
   gene_slots={}
-
-  gene_inventory={}
-  add(gene_inventory,make_gene(unpack(gene_data[2])))
-  add(gene_inventory,make_gene(unpack(gene_data[2])))
-  add(gene_inventory,make_gene(unpack(gene_data[4])))
+  f_gene_slot={}
 
 	genes={}
 	mutations={}
-  nucleos=10
+  nucleos=50
+
+  gene_inventory={}
+  sel_gene = make_gene(unpack(gene_data[3]))
+
+  buy_gene(make_gene(unpack(gene_data[2])))
+  buy_gene(make_gene(unpack(gene_data[2])))
+  buy_gene(make_gene(unpack(gene_data[4])))
+  buy_gene(make_gene(unpack(gene_data[1])))
+  buy_gene(make_gene(unpack(gene_data[3])))
 	
   evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,5,5,9,9,true,45,0,{})
 
@@ -156,10 +164,6 @@ function evolution_init()
   assign_gene(6,1)
   assign_gene(2,3)
   assign_gene(4,2)
-  -- plyr.genes[1] = make_gene(unpack(gene_data[4]))
-  -- plyr.genes[6] = make_gene(unpack(gene_data[1]))
-  -- plyr.genes[2] = make_gene(unpack(gene_data[4]))
-  -- plyr.genes[4] = make_gene(unpack(gene_data[2]))
 
   _update=evolution_update
   _draw=evolution_draw
@@ -171,13 +175,13 @@ function evolution_update()
   evo_f_row = f_row
   evo_f_col = f_col
   evo_f_btn = f_btn
+  if (f_btn.btype=="gene slot") f_gene_slot = f_btn
 
   if (btnp(❎)) then --select
-  x_pressed=true
-  if (f_btn.btype=="gene slot") then
-   --assign_gene(f_btn.gene_index,3)
-   gene_slot_menu_open(gene_slots[f_btn.gene_index])
-  end
+    x_pressed=true
+    if (f_btn.btype=="gene slot") then
+     gene_slot_menu_open(gene_slots[f_btn.gene_index])
+    end
 
   else
     x_pressed=false
@@ -224,22 +228,33 @@ function evolution_draw()
  	end
  end
 
+ --draw gene inventory
+ if (#gene_inventory>0) then --has genes in inventory
+  if (#gene_inventory>9) then --has more genes in inventory than can fit in screen
+    
+  end
+  for i=0,8 do
+    local dgene = gene_inventory[#gene_inventory-i]
+    if (dgene!=nil) draw_gene(dgene,40+(8*i),6)
+  end
+ end
+
  print_outl("genes",7,5,true,16,7)
  print_outl(pad_number(nucleos,4,false),7,5,true,16,17)
 end
 
 function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,min_game_level,c_table)
- ngene = {
-  name=name,
-  stat_increased=stat_increased,
-  num_increase=num_increase,
-  stat_decreased=stat_decreased,
-  num_decrease=num_decrease,
-  cost=cost,
-  min_game_level=min_game_level,
-  c_table=c_table 
- }
- return ngene
+  ngene = {
+    name=name,
+    stat_increased=stat_increased,
+    num_increase=num_increase,
+    stat_decreased=stat_decreased,
+    num_decrease=num_decrease,
+    cost=cost,
+    min_game_level=min_game_level,
+    c_table=c_table 
+  }
+  return ngene
 end
 
 function make_gene_slot(x,y,gene_index)
@@ -279,28 +294,44 @@ function make_chromossome(x,y,gene_indexes,mutation_slot)
 end
 
 function assign_gene(gene_index,gene_id)
- local gene = make_gene(unpack(gene_data[gene_id]))
- gene_slots[gene_index].gene_id = gene_id
- gene_slots[gene_index].gene = gene
- plyr.genes[gene_index] = gene
-	evaluate_chromo(gene_slots[gene_index].chromossome)
+  local gene = make_gene(unpack(gene_data[gene_id]))
+  gene_slots[gene_index].gene_id = gene_id
+  gene_slots[gene_index].gene = gene
+  plyr.genes[gene_index] = gene
+  evaluate_chromo(gene_slots[gene_index].chromossome)
 end
 
-function delete_gene(slot)
-	evaluate_chromo(slot.chromossome)
+function assigns_gene()
+  local gene = sel_gene
+  local gene_index = f_gene_slot.gene_index
+  gene_slots[gene_index].gene_id = gene_id
+  gene_slots[gene_index].gene = gene
+  plyr.genes[gene_index] = gene
+  evaluate_chromo(gene_slots[gene_index].chromossome)
+end
+
+function delete_gene()
+  local gene_index = f_gene_slot.gene_index
+  f_gene_slot.gene_id=nil
+  f_gene_slot.gene = nil
+  plyr.genes[gene_index] = nil
+  evaluate_chromo(f_gene_slot.chromossome)
 end
 
 function buy_gene(gene)
- nucleos = max(0,nucleos-gene.cost)
- add(gene_inventory,gene)
+  nucleos = max(0,nucleos-gene.cost)
+  add(gene_inventory,gene)
 end
 
 function evaluate_chromo(chromossome)
 end
 
+function test()
+  assign_gene(7,2)
+end
+
 function gene_slot_menu_open(f_gene_slot)
-  x_pressed = false
-  o_pressed = false
+  x_pressed,o_pressed = false,false
   f_row,f_col = 1,1
 
   --coords for the gene slot menu
@@ -333,9 +364,13 @@ end
 function gene_slot_menu_update()
  
   cycle_ui_btns(gene_slot_menu_btns)
+  gen_slt_men_f_row = f_row
+  gen_slt_men_f_btn = f_btn
 
   if (btnp(❎)) then --select
     x_pressed=true
+    if (f_btn.btype=="add gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,assigns_gene,"text")
+    if (f_btn.btype=="discard gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,delete_gene,"text")
   else
     x_pressed=false
   end
@@ -343,6 +378,7 @@ function gene_slot_menu_update()
     o_pressed=true
     f_row = evo_f_row
     f_col = evo_f_col
+    f_btn = evo_f_btn
     _update = evolution_update
     _draw = evolution_draw
   else
@@ -405,6 +441,7 @@ function cycle_ui_btns(btn_matrix)
   if (btnp(⬅️)) nf_col-=1
   if (btnp(➡️)) nf_col+=1
   if (btnp(⬆️) or btnp(⬇️) or btnp(⬅️) or btnp(➡️)) sfx(8)
+  --check if direction valid or not to play apropriate sound
   nf_row = min(mid(1,nf_row,#btn_matrix),#btn_matrix)
   nf_col = min(mid(1,nf_col,#btn_matrix[f_row]),#btn_matrix[f_row])
   
@@ -415,6 +452,71 @@ function cycle_ui_btns(btn_matrix)
   if (f_btn!=nil) f_btn.focused = false
   f_btn = btn_matrix[nf_row][nf_col]
   if (f_btn!=nil) f_btn.focused = true
+end
+
+function confirm_menu_open(pprev_update,pprev_draw,pon_confirm,query_txt)
+  x_pressed,o_pressed = false,false
+  prev_f_row,prev_f_col,prev_f_btn = f_row,f_col,f_btn
+  f_row,f_col = 1,2
+
+  cfm_x,cfm_y = 30,30
+  cfm_txt = query_txt
+
+  prev_update = pprev_update --previous state update()
+  prev_draw = pprev_draw --previous state draw()
+  on_confirm = pon_confirm --action to confirm or not
+
+  conf_menu_btns = {{
+    make_ui_btn("yes","confirm",true,cfm_x+3,cfm_y+3,nil,nil,false,nil,nil,nil),
+    make_ui_btn("no","cancel",true,cfm_x+12,cfm_y+3,nil,nil,false,nil,nil,nil)
+  }}
+
+  _update = confirm_menu_update
+  _draw = confirm_menu_draw
+end
+
+function confirm_menu_update()
+  
+  cycle_ui_btns(conf_menu_btns)
+
+  local cancel = false
+
+  if (btnp(❎)) then --select
+    x_pressed=true
+    if (f_btn.btype=="cancel") then
+      cancel = true
+    elseif (f_btn.btype=="confirm") then
+      on_confirm()
+      f_row = evo_f_row
+      f_col = evo_f_col
+      f_btn = evo_f_btn
+      _update = evolution_update
+      _draw = evolution_draw
+    end
+  else
+    x_pressed=false
+  end
+  if (btnp(🅾️) or cancel) then --back
+    o_pressed=true
+    return_prev_btn_state()
+  else
+    o_pressed=false
+  end
+end
+
+function confirm_menu_draw()
+  prev_draw()
+
+  draw_panel(cfm_x,cfm_y,50,30)
+  draw_ui_btns(conf_menu_btns,f_btn)
+end
+
+function return_prev_btn_state()
+  f_row = prev_f_row
+  f_col = prev_f_col
+  f_btn = prev_f_btn
+  _update = prev_update
+  _draw = prev_draw
 end
 
 --[[
@@ -459,7 +561,6 @@ function draw_panel(x,y,w,h)
   if (panel_core_h>0 and panel_core_w>0) then
     rectfill(x+6,y+6,x+panel_w-6,y+panel_h-6,6)
   end
-
 end
 
 -->8
@@ -469,7 +570,6 @@ function reset_pal()
  pal()
  pal(custom_pal,1)
 end
-
 
 function draw_gene(gene,x,y)
   local dc_table = gene.c_table
