@@ -23,7 +23,7 @@ function _init()
 	poke(0x5f2e,1) --needed to be able to use custom palettes
  cartdata("microb_io") --cartdata id to store saved data
 
- gene_data_src="a|3|0.05|4|0.03|5|2|8,8#b|4|0.05|1|0.03|7|2|8,8#c|2|0.05|3|0.03|10|2|8,8#d|1|0.05|2|0.03|15|2|8,8"
+ gene_data_src="a|3|0.05|4|0.03|5|2|10,9,0#b|4|0.05|1|0.03|7|2|12,1,7#c|2|0.05|3|0.03|10|2|8,2,7#d|1|0.05|2|0.03|15|2|11,3,7"
  gene_data=sssplit(gene_data_src,"#","|",",")
  mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|5|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
  mutation_data=sssplit(mutation_data_src,"#","|",",")
@@ -77,20 +77,20 @@ end
 
 function evolution_init()
 	--player data
- plyr={
-  score_lo=0,score_hi=0, --lower and higher parts of score
-  c_matter=0,
-  t_matter=0,
-  c_nucleos=0,
-  t_nucleos=0,
-  level=1,
-  genes={},
-  stat_mods={}, --stat modifiers calculated from genes and mutations
-  mutations={},
-  pas_muts={}, --passive mutations
-  act_muts={}, --active mutations
-  emutation=1, --currently equipped mutation
- }
+  plyr={
+    score_lo=0,score_hi=0, --lower and higher parts of score
+    c_matter=0,
+    t_matter=0,
+    c_nucleos=0,
+    t_nucleos=0,
+    level=1,
+    genes={},
+    stat_mods={}, --stat modifiers calculated from genes and mutations
+    mutations={},
+    pas_muts={}, --passive mutations
+    act_muts={}, --active mutations
+    emutation=1, --currently equipped mutation
+  }
 
 	evo_btn_matrix={
 		{},{},{},{},{},{},
@@ -100,62 +100,69 @@ function evolution_init()
 		{},{},{}
 	}
 	
-	f_row,f_col=1,1
+  f_row,f_col=1,1
   evo_f_row,evo_f_col=1,1
-	f_btn={}
+  f_btn={}
+  evo_f_btn={}
 
 	chromossomes={}
- gene_slots={}
+  gene_slots={}
+
+  gene_inventory={}
+  add(gene_inventory,make_gene(unpack(gene_data[2])))
+  add(gene_inventory,make_gene(unpack(gene_data[2])))
+  add(gene_inventory,make_gene(unpack(gene_data[4])))
 
 	genes={}
 	mutations={}
+  nucleos=10
 	
- evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,5,5,9,9,true,45,0,{})
+  evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,5,5,9,9,true,45,0,{})
 
- --gene slots
- local gx,gy
- local gi=0 --gene index
- local gri={2,4,6,8}
- for r=2,5 do
-  for c=1,4 do
-  	gi+=1
-   gx=13+(31*(c-1))
-   gy=27+(17*(r-2))
-   evo_btn_matrix[r][c] = make_gene_slot(gx,gy,gi)
-   gene_slots[gi] = evo_btn_matrix[r][c]
+  --gene slots
+  local gx,gy
+  local gi=0 --gene index
+  local gri={2,4,6,8}
+  for r=2,5 do
+    for c=1,4 do
+      gi+=1
+      gx=13+(31*(c-1))
+      gy=27+(17*(r-2))
+      evo_btn_matrix[r][c] = make_gene_slot(gx,gy,gi)
+      gene_slots[gi] = evo_btn_matrix[r][c]
+    end
   end
- end
 
- --chromossomes and mutation slots
- local crx,cry
- local mi=0 --mutation index
- local cgi={} --chromo gene indexes
- local cri={3,5,7} --chromo row indexes
- for i,r in pairs(cri) do
-  for c=1,3 do
-  	mi+=1
-   crx=18+(31*(c-1))
-   cry=32+(17*(i-1))
-   evo_mut_matrix[i][c] = make_mutation_slot(crx+10,cry+3,mi)
-   cgi[1]=mi+(r-1)
-   cgi[2]=mi+r
-   cgi[2]=mi+r+3
-   cgi[4]=mi+r+4
-   chromossomes[mi] = make_chromossome(crx,cry,cgi,evo_mut_matrix[i][c])
+  --chromossomes and mutation slots
+  local crx,cry
+  local mi=0 --mutation index
+  local cgi={} --chromo gene indexes
+  local cri={3,5,7} --chromo row indexes
+  for i,r in pairs(cri) do
+    for c=1,3 do
+      mi+=1
+      crx=18+(31*(c-1))
+      cry=32+(17*(i-1))
+      evo_mut_matrix[i][c] = make_mutation_slot(crx+10,cry+3,mi)
+      cgi[1]=mi+(r-1)
+      cgi[2]=mi+r
+      cgi[2]=mi+r+3
+      cgi[4]=mi+r+4
+      chromossomes[mi] = make_chromossome(crx,cry,cgi,evo_mut_matrix[i][c])
+    end
   end
- end
 
- assign_gene(1,4)
- assign_gene(6,1)
- assign_gene(2,4)
- assign_gene(4,2)
- -- plyr.genes[1] = make_gene(unpack(gene_data[4]))
- -- plyr.genes[6] = make_gene(unpack(gene_data[1]))
- -- plyr.genes[2] = make_gene(unpack(gene_data[4]))
- -- plyr.genes[4] = make_gene(unpack(gene_data[2]))
+  assign_gene(1,4)
+  assign_gene(6,1)
+  assign_gene(2,3)
+  assign_gene(4,2)
+  -- plyr.genes[1] = make_gene(unpack(gene_data[4]))
+  -- plyr.genes[6] = make_gene(unpack(gene_data[1]))
+  -- plyr.genes[2] = make_gene(unpack(gene_data[4]))
+  -- plyr.genes[4] = make_gene(unpack(gene_data[2]))
 
- _update=evolution_update
- _draw=evolution_draw
+  _update=evolution_update
+  _draw=evolution_draw
 end
 
 function evolution_update()
@@ -163,6 +170,7 @@ function evolution_update()
   cycle_ui_btns(evo_btn_matrix)
   evo_f_row = f_row
   evo_f_col = f_col
+  evo_f_btn = f_btn
 
   if (btnp(❎)) then --select
   x_pressed=true
@@ -200,21 +208,27 @@ function evolution_draw()
   sspr(chromo.sx,chromo.sy,chromo.sw,chromo.sh,chromo.x,chromo.y)
  end
 
- draw_ui_btns(evo_btn_matrix)
+ draw_ui_btns(evo_btn_matrix,evo_f_btn)
 
+ --draw gene slots
+ for gen_slot in all(gene_slots) do
+  if (gen_slot.gene!=nil) then
+   draw_gene(gen_slot.gene,gen_slot.x+1,gen_slot.y+1)
+  end
+ end
+
+ --draw mutation slots
  for mutations_row in all(evo_mut_matrix) do
-
  	for c_mut in all(mutations_row) do
  		sspr(c_mut.sx,c_mut.sy,c_mut.w,c_mut.h,c_mut.x,c_mut.y)
-   --print(c_mut.label,c_mut.x,c_mut.y,8)
  	end
  end
 
  print_outl("genes",7,5,true,16,7)
- print_outl("0001",7,5,true,16,17)
+ print_outl(pad_number(nucleos,4,false),7,5,true,16,17)
 end
 
-function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,c_table)
+function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,min_game_level,c_table)
  ngene = {
   name=name,
   stat_increased=stat_increased,
@@ -222,6 +236,7 @@ function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,
   stat_decreased=stat_decreased,
   num_decrease=num_decrease,
   cost=cost,
+  min_game_level=min_game_level,
   c_table=c_table 
  }
  return ngene
@@ -231,8 +246,8 @@ function make_gene_slot(x,y,gene_index)
 	local n_gslot=make_ui_btn(gene_index,"gene slot",true,x,y,9,9,true,53,29,{})
 	n_gslot.gene_index=gene_index
 	n_gslot.gene_id=""
- n_gslot.gene=nil
- n_gslot.chromossome={}
+  n_gslot.gene=nil
+  n_gslot.chromossome={}
 	n_gslot.activated=(gene_index!=0)
 	return n_gslot
 end
@@ -275,38 +290,44 @@ function delete_gene(slot)
 	evaluate_chromo(slot.chromossome)
 end
 
+function buy_gene(gene)
+ nucleos = max(0,nucleos-gene.cost)
+ add(gene_inventory,gene)
+end
+
 function evaluate_chromo(chromossome)
 end
 
 function gene_slot_menu_open(f_gene_slot)
- x_pressed = false
- o_pressed = false
- f_row,f_col = 1,1
+  x_pressed = false
+  o_pressed = false
+  f_row,f_col = 1,1
 
- --coords for the gene slot menu
- gsm_x = f_gene_slot.x-15
- gsm_y = f_gene_slot.y+10
+  --coords for the gene slot menu
+  gsm_y = f_gene_slot.y+10
 
- gene_slot_menu_btns={}
- if (f_gene_slot.gene!=nil) then
-  gene_slot_menu_btns = {{},{},{},{}}
-  add(gene_slot_menu_btns[1],make_ui_btn("move","move gene",true,gsm_x+4,gsm_y+4,10,5,false,0,0,{}))
-  add(gene_slot_menu_btns[2],make_ui_btn("swap","swap gene",true,gsm_x+4,gsm_y+10,10,5,false,0,0,{}))
-  add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",true,gsm_x+4,gsm_y+16,10,5,false,0,0,{}))
-  add(gene_slot_menu_btns[4],make_ui_btn("discard","discard gene",true,gsm_x+4,gsm_y+22,10,5,false,0,0,{}))
-  
-  gsm_w = 35
-  gsm_h = 31
- else
-  gene_slot_menu_btns = {{}}
-  add(gene_slot_menu_btns[1],make_ui_btn("add gene","add gene",true,gsm_x+4,gsm_y+4,10,5,false,0,0,{}))
- 
-  gsm_w = 39
-  gsm_h = 13
- end
+  gene_slot_menu_btns={}
+  if (f_gene_slot.gene!=nil) then
+    gsm_x = f_gene_slot.x-13
+    gene_slot_menu_btns = {{},{},{},{}}
+    add(gene_slot_menu_btns[1],make_ui_btn("move","move gene",true,gsm_x+4,gsm_y+4,10,5,false,0,0,{}))
+    add(gene_slot_menu_btns[2],make_ui_btn("swap","swap gene",true,gsm_x+4,gsm_y+12,10,5,false,0,0,{}))
+    add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",true,gsm_x+4,gsm_y+20,10,5,false,0,0,{}))
+    add(gene_slot_menu_btns[4],make_ui_btn("discard","discard gene",true,gsm_x+4,gsm_y+28,10,5,false,0,0,{}))
+    
+    gsm_w = 35
+    gsm_h = 37
+  else
+    gsm_x = f_gene_slot.x-5
+    gene_slot_menu_btns = {{}}
+    add(gene_slot_menu_btns[1],make_ui_btn("add","add gene",true,gsm_x+4,gsm_y+4,10,5,false,0,0,{}))
+   
+    gsm_w = 19
+    gsm_h = 13
+  end
 
- _update = gene_slot_menu_update
- _draw = gene_slot_menu_draw
+  _update = gene_slot_menu_update
+  _draw = gene_slot_menu_draw
 end
 
 function gene_slot_menu_update()
@@ -333,14 +354,14 @@ function gene_slot_menu_draw()
  evolution_draw()
 
  draw_panel(gsm_x,gsm_y,gsm_w,gsm_h)
- draw_ui_btns(gene_slot_menu_btns)
+ draw_ui_btns(gene_slot_menu_btns,f_btn)
 end
 
 -->8
 --ui functions
 
 function make_ui_btn(label,btype,focusable,x,y,w,h,sprt,sx,sy,c_table)
-	local n_btn={
+    local n_btn={
 		label=label,
 		btype=btype,
 		x=x,y=y,w=w,h=h,
@@ -352,11 +373,11 @@ function make_ui_btn(label,btype,focusable,x,y,w,h,sprt,sx,sy,c_table)
  return n_btn
 end
 
-function draw_ui_btns(btn_list)
+function draw_ui_btns(btn_list,mf_btn)
  for buttons_row in all(btn_list) do
   for c_btn in all(buttons_row) do
    if (c_btn.sprt) then
-    if (c_btn.focused) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
+    if (c_btn==mf_btn) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
     sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
 
     if (c_btn.btype=="gene slot" and c_btn.gene!=nil) then
@@ -364,7 +385,7 @@ function draw_ui_btns(btn_list)
     end
    else
     --print(c_btn.label,c_btn.x,c_btn.y,7)
-    if (c_btn.focused) then
+    if (c_btn==mf_btn) then
       print_outl(c_btn.label,7,5,true,c_btn.x,c_btn.y)
     else
       print_outl(c_btn.label,7,"d",true,c_btn.x,c_btn.y)
@@ -390,6 +411,7 @@ function cycle_ui_btns(btn_matrix)
   f_row = nf_row
   f_col = nf_col
 
+  local nf_btn = btn_matrix[nf_row][nf_col]
   if (f_btn!=nil) f_btn.focused = false
   f_btn = btn_matrix[nf_row][nf_col]
   if (f_btn!=nil) f_btn.focused = true
@@ -446,6 +468,16 @@ end
 function reset_pal()
  pal()
  pal(custom_pal,1)
+end
+
+
+function draw_gene(gene,x,y)
+  local dc_table = gene.c_table
+  pal(8,dc_table[1])
+  pal(2,dc_table[2])
+  sspr(115,29,7,7,x,y)
+  reset_pal()
+  print(gene.name,x+2,y+1,dc_table[3])
 end
 
 function color_chromossome()
@@ -509,6 +541,16 @@ end
 
 function read_args(str)
  return unpack(split(str))
+end
+
+--pads out a number adding 0's to either side of it
+function pad_number(num,length,right)
+ if (#tostr(num)>=length) return num
+ if (right) then
+  return pad_number(num,length-1,right).."0"
+ else
+  return "0"..pad_number(num,length-1,right)
+ end 
 end
 
 --2 layer split()
@@ -623,18 +665,18 @@ d6d6d666666d6d6d76666660000000000000000000000000000000000000000000000000000001cc
 07666666dd666666d00000000000000000000000000000000000000000000000000000000000009a99a99a900c770c77000000aa09a000a90001010c111c0101
 076666dd66dd6666d000000000000000000000000000000000000000000000000000000000000a0a0a0a0a0a000c000c07770000a9a0a0a9a001010c101c0101
 76666d666666d6666d0000000000000000000000000000000000000000000000000000000000a00a00a00a00a00c77007000700009a000a90aa1010c111c0101
-7666d666666667666d0000077000000000000000000000000000000000000000000000000000a000a090a000a0000c0707770700009aaa9000000000ccc00000
-7666d666666667666d000776677000000000000000000000000000000000000000000000000000000aaa00000000000707070700aa09990a0000101000001010
-766d6666666666766d007666666d0000000000000000000000000000000000000000000000000000090900000000000c0ccc0c0a0000a00a0000100011100010
+7666d666666667666d0000777700000000000000000000000000000000000000000000000000a000a090a000a0000c0707770700009aaa9000000000ccc00000
+7666d666666667666d007766667700000000000000000000000000000000000000000000000000000aaa00000000000707070700aa09990a0000101000001010
+766d6666666666766d0766666666d000000000000000000000000000000000000000000000000000090900000000000c0ccc0c0a0000a00a0000100011100010
 766d6666666666766d0766666666d0000000000000000000000000000000000000000000000000aaa000aaa000000000c000c000000a0000a000011000001100
-7666d666666667666d0766666666d00000000000000000000000000000000000000000000000000000000000000000000ccc0000000a00000000000011100000
+7666d666666667666d76666666666d0000000000000000000000000000000000000000000000000000000000000000000ccc0000000a00000000000011100000
 7666d666666667666d76666666666d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 76666d66666676666d76666666666d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-0766667766776666d00766666666d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0766667766776666d076666666666d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 0766666677666666d00766666666d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-007666666666666d00007666666d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-000dd66666666dd000000dd66dd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00000dddddddd0000000000dd0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+007666666666666d000766666666d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000dd66666666dd00000dd6666dd0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000dddddddd000000000dddd000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 d6d6d6666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666d6d6d
 6d6d666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666d6d6
 d6d6666dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd6666d6d
@@ -680,4 +722,4 @@ __sfx__
 001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-000200000a0300d0300d0300c0300b0300703007000030000100001000000000f0000d0000c000090000500000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0002000019045000001e0450000023045000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
