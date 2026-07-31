@@ -50,6 +50,8 @@ function _init()
   t_nucleos=0,
   level=1,
   genes={},
+  c_stats={},
+  n_stats={},
   stat_mods={}, --stat modifiers calculated from genes and mutations
   mutations={},
   pas_muts={}, --passive mutations
@@ -742,8 +744,7 @@ end
 --enhance later
 --call every time org stats need to be recalculated
 --leveling up, getting new genes or mutations
---if org is npc, ignore genes and mutations
-function set_org_stats(org)
+function set_org_stats()
  --set base stats first
  local stats={}
 
@@ -758,7 +759,7 @@ function set_org_stats(org)
  --[2] attack
  --[3] defense
  --[4] max speed
- --[5] regenration
+ --[5] regeneration
  upd_stats[1]=flr(10+(org.level*0.75)) --max health
  upd_stats[2]=flr(1.7+org.level/3) --attack
  upd_stats[3]=flr(0.8+org.level/3) --defense
@@ -787,6 +788,8 @@ function set_org_stats(org)
  stats.reg=upd_stats[5]
  stats.acc=0.3
  org.stats=stats
+ plyr.c_stats = stats
+ plyr.n_stats = stats
  plyr.stat_mods=stat_mods
 end
 
@@ -1103,16 +1106,11 @@ function create_matter()
 end
 
 function draw_matter()
- local sx,sy,sd,uc=0,0,0,0
  local mat_spr_src="76,11,1,0|78,10,3,1|81,9,5,2|86,8,7,3"
  local spr_tbl=ssplit(mat_spr_src,"|",",")
 	for dmatter in all(level_matter) do
-  local sz = dmatter.size
-  sx=spr_tbl[sz][1]
-  sy=spr_tbl[sz][2]
-  sd=spr_tbl[sz][3]
-  uc=spr_tbl[sz][4]
-  sspr(sx,sy,sd,sd,dmatter.x-uc,dmatter.y-uc)
+  local tbl = spr_tbl[dmatter.size]
+  sspr(tbl[1],tbl[2],tbl[3],tbl[3],dmatter.x-tbl[4],dmatter.y-tbl[4])
 	end
 end
 

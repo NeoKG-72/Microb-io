@@ -36,24 +36,6 @@ function _init()
  prev_update = _update
  prev_draw = _draw
 
- --player data at game start
- plyr={
-  score_lo=0,score_hi=0, --lower and higher parts of score
-  c_matter=0,
-  t_matter=0,
-  c_nucleos=0,
-  t_nucleos=0,
-  level=1,
-  genes={},
-  stat_mods={}, --stat modifiers calculated from genes and mutations
-  mutations={},
-  pas_muts={}, --passive mutations
-  act_muts={}, --active mutations
-  emutation=1, --currently equipped mutation
- }
- n_act_muts=0
- n_pas_muts=0
-
  evolution_init()
 end
 
@@ -80,7 +62,7 @@ end
 
 function evolution_init()
 	--player data
- plyr={
+  plyr={
    score_lo=0,score_hi=0, --lower and higher parts of score
    c_matter=0,
    t_matter=0,
@@ -88,12 +70,20 @@ function evolution_init()
    t_nucleos=0,
    level=1,
    genes={},
+   c_stats={}, --current stats
+   n_stats={}, --updated stats
    stat_mods={}, --stat modifiers calculated from genes and mutations
    mutations={},
    pas_muts={}, --passive mutations
    act_muts={}, --active mutations
    emutation=1, --currently equipped mutation
- }
+  }
+  n_act_muts=0
+  n_pas_muts=0
+
+  set_org_stats()
+  plyr.c_stats = plyr.n_stats
+
 
 	evo_btn_matrix={
 		{},{},{},{},{},{},
@@ -230,12 +220,24 @@ function evolution_draw()
  --draw gene inventory
  if (#gene_inventory>0) then --has genes in inventory
   if (#gene_inventory>9) then --has more genes in inventory than can fit in screen
-    
+    --draw "more genes" icon
   end
   for i=0,8 do
    local dgene = gene_inventory[#gene_inventory-i]
    if (dgene!=nil) draw_gene(dgene,40+(8*i),6)
   end
+ end
+
+ --print organism's stats
+ local stat_y = 90
+ local stat_col = 13
+ for dstat,dstat_val in pairs(plyr.n_stats) do
+  local stat_txt = {max_health="hlt",atk="atk",def="def",max_speed="spd",reg="reg"}
+  local stat_x = {max_health=5,atk=30,def=55,max_speed=80,reg=105}
+
+  if (dstat_val>plyr.c_stats[dstat]) then stat_col = 11
+  elseif (dstat_val<plyr.c_stats[dstat]) then stat_col = 8 end
+  print(stat_txt[dstat]..":"..dstat_val,stat_x[dstat],stat_y,stat_col)
  end
 
  print_outl("genes",7,5,true,16,7)
@@ -323,6 +325,55 @@ function buy_gene(gene)
 end
 
 function evaluate_chromo(chromossome)
+end
+
+--enhance later
+--call every time org stats need to be recalculated
+--leveling up, getting new genes or mutations
+--if org is npc, ignore genes and mutations
+function set_org_stats()
+ --set base stats first
+ local stats={}
+
+ --base stats
+ local upd_stats={}
+
+ --stat modifiers
+ local stat_mods={0,0,0,0,0}
+
+ --stats in this scope are referenced from index
+ --[1] max health
+ --[2] attack
+ --[3] defense
+ --[4] max speed
+ --[5] regeneration
+ upd_stats[1]=flr(10+(plyr.level*0.75)) --max health
+ upd_stats[2]=flr(1.7+plyr.level/3) --attack
+ upd_stats[3]=flr(0.8+plyr.level/3) --defense
+ upd_stats[4]=min(6,1+(plyr.level/10)*0.5) --max speed
+ upd_stats[5]=flr(((plyr.level/5)*0.2),0.1) --regeneration
+ 
+  --stat modifications from passive mutations
+  for mutation in all(plyr.pas_muts) do
+   if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
+  end
+  --stat modification from genes
+  for gene in all(plyr.genes) do
+   stat_mods[gene.stat_increased]+=gene.num_increase
+   stat_mods[gene.stat_decreased]-=gene.num_decrease
+  end
+  for i=1,#upd_stats do --apply modifications on base stats
+   --upd_stats[i]*=(1+stat_mods[i])
+  end
+
+ stats.max_health=upd_stats[1]
+ stats.atk=upd_stats[2]
+ stats.def=upd_stats[3]
+ stats.max_speed=upd_stats[4]
+ stats.reg=upd_stats[5]
+ --stats.acc=0.3
+ plyr.n_stats=stats
+ plyr.stat_mods=stat_mods
 end
 
 function test()
