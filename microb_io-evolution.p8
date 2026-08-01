@@ -84,7 +84,6 @@ function evolution_init()
  set_org_stats()
  plyr.c_stats = plyr.n_stats
 
-
 	evo_btn_matrix={
 		{},{},{},{},{},{},
 	}
@@ -107,15 +106,15 @@ function evolution_init()
  nucleos=50
 
  gene_inventory={}
- sel_gene = make_gene(unpack(gene_data[3]))
+ sel_gene = build_gene(3)
 
- buy_gene(make_gene(unpack(gene_data[2])))
- buy_gene(make_gene(unpack(gene_data[2])))
- buy_gene(make_gene(unpack(gene_data[4])))
- buy_gene(make_gene(unpack(gene_data[1])))
- buy_gene(make_gene(unpack(gene_data[3])))
+ buy_gene(build_gene(2))
+ buy_gene(build_gene(2))
+ buy_gene(build_gene(4))
+ buy_gene(build_gene(1))
+ buy_gene(build_gene(3))
 
- evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,5,5,9,9,true,45,0,{})
+  evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,6,6,7,7,true,false,46,1,{})
 
  --gene slots
  local gx,gy
@@ -125,7 +124,7 @@ function evolution_init()
   for c=1,4 do
    gi+=1
    gx=13+(31*(c-1))
-   gy=27+(17*(r-2))
+   gy=26+(17*(r-2))
    evo_btn_matrix[r][c] = make_gene_slot(gx,gy,gi)
    gene_slots[gi] = evo_btn_matrix[r][c]
   end
@@ -140,7 +139,7 @@ function evolution_init()
   for c=1,3 do
    mi+=1
    crx=18+(31*(c-1))
-   cry=32+(17*(i-1))
+   cry=31+(17*(i-1))
    evo_mut_matrix[i][c] = make_mutation_slot(crx+10,cry+3,mi)
    cgi[1]=mi+(r-1)
    cgi[2]=mi+r
@@ -149,6 +148,10 @@ function evolution_init()
    chromossomes[mi] = make_chromossome(crx,cry,cgi,evo_mut_matrix[i][c])
   end
  end
+  
+  evo_btn_matrix[6][1] = make_ui_btn("mutation\ncatalogue","mut_catalogue",true,7,103,45,21,false,true,0,0,{8,2,5,7,5})
+  evo_btn_matrix[6][2] = make_ui_btn("skip","skip_evolve",true,56,106,25,15,false,true,0,0,{10,9,2,7,5})
+  evo_btn_matrix[6][3] = make_ui_btn("evolve!","confirm_evolve",true,85,106,36,15,false,true,0,0,{11,3,1,7,5})
 
  assign_gene(1,4)
  assign_gene(6,1)
@@ -192,9 +195,9 @@ function evolution_draw()
  sspr(3,118,122,2,3,100)
 
  fillp(▒)
- rect(17,31,110,82,13)
- rect(48,31,79,82,13)
- rect(17,48,110,65,13)
+ rect(17,30,110,81,13)
+ rect(48,30,79,81,13)
+ rect(17,47,110,64,13)
  fillp()
 
  for chromo in all(chromossomes) do
@@ -231,17 +234,25 @@ function evolution_draw()
  --print organism's stats
  local stat_col = 13
  for dstat,dstat_val in pairs(plyr.n_stats) do
-  local stat_txt = {max_health="hp",atk="at",def="df",max_speed="sp",reg="reg"}
-  local stat_x = {max_health=11,atk=35,def=61,max_speed=95,reg=105}
-  local stat_y = {max_health=88,atk=88,def=88,max_speed=88,reg=200}
+  local stat_txt = {max_health="hp",atk="at",def="df",max_speed="sp",reg="rg"}
+  local stat_xc = {max_health=18,atk=48,def=80,max_speed=110,reg=18}
+  local stat_y = {max_health=88,atk=88,def=88,max_speed=88,reg=94}
+  local txt = stat_txt[dstat]..":"..dstat_val
+  local stat_x = center_txt(txt,stat_xc[dstat])
 
-  if (dstat_val>plyr.c_stats[dstat]) then stat_col = 11
+  if (dstat_val>plyr.c_stats[dstat]) then stat_col = 3
   elseif (dstat_val<plyr.c_stats[dstat]) then stat_col = 8 end
-  print(stat_txt[dstat]..":"..dstat_val,stat_x[dstat],stat_y[dstat],stat_col)
+  print(txt,stat_x,stat_y[dstat],stat_col)
  end
 
  print_outl("genes",7,5,true,16,7)
  print_outl(pad_number(nucleos,4,false),7,5,true,16,17)
+
+ print("row: "..f_row.." col: "..f_col,10,20,7)
+end
+
+function build_gene(gene_index)
+  return make_gene(unpack(gene_data[gene_index]))
 end
 
 function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,min_game_level,c_table)
@@ -259,7 +270,7 @@ function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,
 end
 
 function make_gene_slot(x,y,gene_index)
-	local n_gslot=make_ui_btn(gene_index,"gene slot",true,x,y,9,9,true,53,29,{})
+	local n_gslot=make_ui_btn(gene_index,"gene slot",true,x,y,9,9,true,false,53,29,{})
 	n_gslot.gene_index=gene_index
 	n_gslot.gene_id=""
   n_gslot.gene=nil
@@ -269,7 +280,7 @@ function make_gene_slot(x,y,gene_index)
 end
 
 function make_mutation_slot(x,y,mut_index)
-	local n_mslot=make_ui_btn(mut_index,"mutation slot",false,x,y,10,10,true,63,28,{})
+	local n_mslot=make_ui_btn(mut_index,"mutation slot",false,x,y,10,10,true,false,63,28,{})
 	n_mslot.mut_index=mut_index
 	n_mslot.mut={}
 	n_mslot.activated=(mut_index!=0)
@@ -295,7 +306,7 @@ function make_chromossome(x,y,gene_indexes,mutation_slot)
 end
 
 function assign_gene(gene_index,gene_id)
-  local gene = make_gene(unpack(gene_data[gene_id]))
+  local gene = build_gene(gene_id)
   gene_slots[gene_index].gene_id = gene_id
   gene_slots[gene_index].gene = gene
   plyr.genes[gene_index] = gene
@@ -351,7 +362,7 @@ function set_org_stats()
  upd_stats[2]=flr(1.7+plyr.level/3) --attack
  upd_stats[3]=flr(0.8+plyr.level/3) --defense
  upd_stats[4]=min(6,1+(plyr.level/10)*0.5) --max speed
- upd_stats[5]=flr(((plyr.level/5)*0.2),0.1) --regeneration
+ upd_stats[5]=(plyr.level/5)*0.2 --regeneration
  
   --stat modifications from passive mutations
   for mutation in all(plyr.pas_muts) do
@@ -391,17 +402,17 @@ function gene_slot_menu_open(f_gene_slot)
   if (f_gene_slot.gene!=nil) then
     gsm_x = f_gene_slot.x-13
     gene_slot_menu_btns = {{},{},{},{}}
-    add(gene_slot_menu_btns[1],make_ui_btn("move","move gene",true,gsm_x+4,gsm_y+4,10,5,false,0,0,{}))
-    add(gene_slot_menu_btns[2],make_ui_btn("swap","swap gene",true,gsm_x+4,gsm_y+12,10,5,false,0,0,{}))
-    add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",true,gsm_x+4,gsm_y+20,10,5,false,0,0,{}))
-    add(gene_slot_menu_btns[4],make_ui_btn("discard","discard gene",true,gsm_x+4,gsm_y+28,10,5,false,0,0,{}))
+    add(gene_slot_menu_btns[1],make_ui_btn("move","move gene",true,gsm_x+4,gsm_y+4,10,5,false,false,0,0,{}))
+    add(gene_slot_menu_btns[2],make_ui_btn("swap","swap gene",true,gsm_x+4,gsm_y+12,10,5,false,false,0,0,{}))
+    add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",true,gsm_x+4,gsm_y+20,10,5,false,false,0,0,{}))
+    add(gene_slot_menu_btns[4],make_ui_btn("discard","discard gene",true,gsm_x+4,gsm_y+28,10,5,false,false,0,0,{}))
     
     gsm_w = 35
     gsm_h = 37
   else
     gsm_x = f_gene_slot.x-5
     gene_slot_menu_btns = {{}}
-    add(gene_slot_menu_btns[1],make_ui_btn("add","add gene",true,gsm_x+4,gsm_y+4,10,5,false,0,0,{}))
+    add(gene_slot_menu_btns[1],make_ui_btn("add","add gene",true,gsm_x+4,gsm_y+4,10,5,false,false,0,0,{}))
    
     gsm_w = 19
     gsm_h = 13
@@ -446,12 +457,13 @@ end
 -->8
 --ui functions
 
-function make_ui_btn(label,btype,focusable,x,y,w,h,sprt,sx,sy,c_table)
+function make_ui_btn(label,btype,focusable,x,y,w,h,sprt,gel,sx,sy,c_table)
     local n_btn={
 		label=label,
 		btype=btype,
 		x=x,y=y,w=w,h=h,
 		sprt=sprt or false,
+    gel=gel or false,
 		sx=sx,sy=sy,c_table=c_table,
   focusable=focusable,focused=false,selected=false
 	}
@@ -462,25 +474,26 @@ end
 function draw_ui_btns(btn_list,mf_btn)
  for buttons_row in all(btn_list) do
   for c_btn in all(buttons_row) do
-  	--draw sprite button
-   if (c_btn.sprt) then
-    if (c_btn==mf_btn) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
-    sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
+    --draw sprite button
+    if (c_btn.sprt) then
+      if (c_btn==mf_btn) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
+      sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
 
-    if (c_btn.btype=="gene slot" and c_btn.gene!=nil) then
-     print(c_btn.gene.name,c_btn.x+3,c_btn.y+2,8)
+      if (c_btn.btype=="gene slot" and c_btn.gene!=nil) then
+        print(c_btn.gene.name,c_btn.x+3,c_btn.y+2,8)
+      end
+    --draw gel button
+    elseif (c_btn.gel) then
+      draw_gel_btn(c_btn.x,c_btn.y,c_btn.w,c_btn.h,c_btn.c_table,c_btn.label,c_btn.focused
+        )
+    --draw text only button
+    else 
+      if (c_btn==mf_btn) then
+        print_outl(c_btn.label,7,1,true,c_btn.x,c_btn.y)
+      else
+        print_outl(c_btn.label,7,"d",true,c_btn.x,c_btn.y)
+      end
     end
-   --draw gel button
-   elseif (c_btn.gel) then
-   	
-			--draw text only button
-   else 
-    if (c_btn==mf_btn) then
-      print_outl(c_btn.label,7,1,true,c_btn.x,c_btn.y)
-    else
-      print_outl(c_btn.label,7,"d",true,c_btn.x,c_btn.y)
-    end
-   end
    --print(c_btn.label,c_btn.x,c_btn.y,8)
   end
  end
@@ -497,7 +510,7 @@ function cycle_ui_btns(btn_matrix)
   if (btnp(⬆️) or btnp(⬇️) or btnp(⬅️) or btnp(➡️)) sfx(8)
   --check if direction valid or not to play apropriate sound
   nf_row = min(mid(1,nf_row,#btn_matrix),#btn_matrix)
-  nf_col = min(mid(1,nf_col,#btn_matrix[f_row]),#btn_matrix[f_row])
+  nf_col = min(mid(1,nf_col,#btn_matrix[nf_row]),#btn_matrix[nf_row])
   
   f_row = nf_row
   f_col = nf_col
@@ -521,8 +534,8 @@ function confirm_menu_open(pprev_update,pprev_draw,pon_confirm,query_txt)
   on_confirm = pon_confirm --action to confirm or not
 
   conf_menu_btns = {{
-    make_ui_btn("confirm","confirm",true,36,118,nil,nil,false,nil,nil,nil),
-    make_ui_btn("cancel","cancel",true,68,118,nil,nil,false,nil,nil,nil)
+    make_ui_btn("confirm","confirm",true,36,118,0,0,false,false,0,0,0),
+    make_ui_btn("cancel","cancel",true,68,118,0,0,false,false,0,0,0)
   }}
 
   _update = confirm_menu_update
@@ -575,28 +588,11 @@ function return_prev_btn_state()
  _draw = prev_draw
 end
 
---[[
-corners:
-tl: 18,80 6x6
-tr: 24,80 6x6
-bl: 18,86 6x6
-br: 24,86 6x6
-edges:
-t: 23,80 2x6
-r: 24,85 6x2
-b: 23,86 2x6
-l: 18,85 6x2
-
-min size: 12x12
-col core: 6
-]]
 function draw_panel(x,y,w,h)
  local panel_w = max(w,12)
  local panel_h = max(h,12)
  local panel_edge_w = max(w-12,0)
  local panel_edge_h = max(h-12,0)
- local panel_core_w = panel_edge_w
- local panel_core_h = panel_edge_h
 
  sspr(18,80,6,6,x,y) --top left corner
  sspr(24,80,6,6,x+panel_w-6,y) --top right corner
@@ -612,38 +608,49 @@ function draw_panel(x,y,w,h)
   sspr(24,85,6,2,x+panel_w-6,y+6,6,panel_edge_h) --right edge
  end
 
- if (panel_core_h>0 and panel_core_w>0) then 
+ if (panel_edge_h>0 and panel_edge_w>0) then 
   rectfill(x+6,y+6,x+panel_w-6,y+panel_h-6,6) --core
  end
 end
 
-function draw_gel_btn(x,y,w,h,c_table,txt)
+function draw_gel_btn(x,y,w,h,c_table,txt,focused)
 	local gbtn_w = max(w,8)
-	local gbtn_h = max(w,8)
- local gbtn_edge_w = max(w-8,0)
- local gbtn_edge_h = max(h-8,0)
- local gbtn_core_w = gbtn_edge_w
- local gbtn_core_h = gbtn_edge_h
+	local gbtn_h = max(h,8)
+  local gbtn_edge_w = max(w-8,0)
+  local gbtn_edge_h = max(h-8,0)
 
- sspr(93,7,4,4,x,y) --top left corner
- sspr(97,7,4,4,x+gbtn_w-4,y) --top right corner
- sspr(93,11,4,4,x,y+gbtn_h-4) --bottom left corner
- sspr(97,11,4,4,x+gbtn_w-4,y+gbtn_h-4) --bottom right corner
+  if (focused) then
+    pal(8,c_table[2])
+    pal(2,c_table[1])
+    pal(1,7)
+  else
+    pal(8,c_table[1])
+    pal(2,c_table[2])
+    pal(1,c_table[3])
+  end
 
- if (gbtn_edge_w>0) then
-  sspr(96,7,2,4,x+4,y,gbtn_edge_w,4) --top edge
-  sspr(96,11,2,4,x+4,y+gbtn_h-4,gbtn_edge_w,4) --bottom edge
- end
- if (gbtn_edge_h>0) then
-  sspr(93,10,4,2,x,y+4,4,gbtn_edge_h) --left edge
-  sspr(97,10,4,2,x+gbtn_w-4,y+4,4,gbtn_edge_h) --right edge
- end
+  sspr(93,7,4,4,x,y) --top left corner
+  sspr(97,7,4,4,x+gbtn_w-4,y) --top right corner
+  sspr(93,11,4,4,x,y+gbtn_h-4) --bottom left corner
+  sspr(97,11,4,4,x+gbtn_w-4,y+gbtn_h-4) --bottom right corner
 
- if (gbtn_core_h>0 and gbtn_core_w>0) then 
- 	sspr(101,9,4,4,x+4,y+4,gbtn_edge_w,gbtn_edge_h) --core
-  --rectfill(x+6,y+6,x+gbtn_w-6,y+gbtn_h-6,6) 
- end
+  if (gbtn_edge_w>0) then
+    sspr(96,7,2,4,x+4,y,gbtn_edge_w,4) --top edge
+    sspr(96,11,2,4,x+4,y+gbtn_h-4,gbtn_edge_w,4) --bottom edge
+  end
+  if (gbtn_edge_h>0) then
+    sspr(93,10,4,2,x,y+4,4,gbtn_edge_h) --left edge
+    sspr(97,10,4,2,x+gbtn_w-4,y+4,4,gbtn_edge_h) --right edge
+  end
 
+  if (gbtn_edge_h>0 and gbtn_edge_w>0) then 
+  	sspr(101,9,4,4,x+4,y+4,gbtn_edge_w,gbtn_edge_h) --core
+    --rectfill(x+6,y+6,x+gbtn_w-6,y+gbtn_h-6,6) 
+  end
+
+  reset_pal()
+
+  print_outl(txt,c_table[4],c_table[5],true,x+5,y+5)
 end
 
 -->8
@@ -734,6 +741,10 @@ function pad_number(num,length,right)
  else
   return "0"..pad_number(num,length-1,right)
  end 
+end
+
+function center_txt(txt,center_x)
+  return center_x-#txt*2
 end
 
 --2 layer split()

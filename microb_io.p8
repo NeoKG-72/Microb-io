@@ -109,10 +109,10 @@ end
 
 function load_game()
  
- plyr.level=dget(3)
- game_level=dget(4)
- plyr.score_lo=dget(5)
- plyr.score_hi=dget(6)
+ plyr.level=dget(3) --player level
+ game_level=dget(4) --game level
+ plyr.score_lo=dget(5) --lower digits of score
+ plyr.score_hi=dget(6) --higher digits of score
 end
 
 function save_game()
@@ -744,7 +744,7 @@ end
 --enhance later
 --call every time org stats need to be recalculated
 --leveling up, getting new genes or mutations
-function set_org_stats()
+function set_org_stats(org)
  --set base stats first
  local stats={}
 
@@ -764,7 +764,7 @@ function set_org_stats()
  upd_stats[2]=flr(1.7+org.level/3) --attack
  upd_stats[3]=flr(0.8+org.level/3) --defense
  upd_stats[4]=min(6,1+(org.level/10)*0.5) --max speed
- upd_stats[5]=flr(((org.level/5)*0.2),0.1) --regeneration
+ upd_stats[5]=(org.level/5)*0.2 --regeneration
  
  if (org.player) then
   --stat modifications from passive mutations
