@@ -62,27 +62,27 @@ end
 
 function evolution_init()
 	--player data
-  plyr={
-   score_lo=0,score_hi=0, --lower and higher parts of score
-   c_matter=0,
-   t_matter=0,
-   c_nucleos=0,
-   t_nucleos=0,
-   level=1,
-   genes={},
-   c_stats={}, --current stats
-   n_stats={}, --updated stats
-   stat_mods={}, --stat modifiers calculated from genes and mutations
-   mutations={},
-   pas_muts={}, --passive mutations
-   act_muts={}, --active mutations
-   emutation=1, --currently equipped mutation
-  }
-  n_act_muts=0
-  n_pas_muts=0
+ plyr={
+  score_lo=0,score_hi=0, --lower and higher parts of score
+  c_matter=0,
+  t_matter=0,
+  c_nucleos=0,
+  t_nucleos=0,
+  level=1,
+  genes={},
+  c_stats={}, --current stats
+  n_stats={}, --updated stats
+  stat_mods={}, --stat modifiers calculated from genes and mutations
+  mutations={},
+  pas_muts={}, --passive mutations
+  act_muts={}, --active mutations
+  emutation=1, --currently equipped mutation
+ }
+ n_act_muts=0
+ n_pas_muts=0
 
-  set_org_stats()
-  plyr.c_stats = plyr.n_stats
+ set_org_stats()
+ plyr.c_stats = plyr.n_stats
 
 
 	evo_btn_matrix={
@@ -92,15 +92,15 @@ function evolution_init()
 	evo_mut_matrix={
 		{},{},{}
 	}
-	
-  f_row,f_col=1,1
-  evo_f_row,evo_f_col=1,1
-  f_btn={}
-  evo_f_btn={}
+
+ f_row,f_col=1,1
+ evo_f_row,evo_f_col=1,1
+ f_btn={}
+ evo_f_btn={}
 
 	chromossomes={}
-  gene_slots={}
-  f_gene_slot={}
+ gene_slots={}
+ f_gene_slot={}
 
 	genes={}
 	mutations={}
@@ -229,15 +229,15 @@ function evolution_draw()
  end
 
  --print organism's stats
- local stat_y = 90
  local stat_col = 13
  for dstat,dstat_val in pairs(plyr.n_stats) do
-  local stat_txt = {max_health="hlt",atk="atk",def="def",max_speed="spd",reg="reg"}
-  local stat_x = {max_health=5,atk=30,def=55,max_speed=80,reg=105}
+  local stat_txt = {max_health="hp",atk="at",def="df",max_speed="sp",reg="reg"}
+  local stat_x = {max_health=11,atk=35,def=61,max_speed=95,reg=105}
+  local stat_y = {max_health=88,atk=88,def=88,max_speed=88,reg=200}
 
   if (dstat_val>plyr.c_stats[dstat]) then stat_col = 11
   elseif (dstat_val<plyr.c_stats[dstat]) then stat_col = 8 end
-  print(stat_txt[dstat]..":"..dstat_val,stat_x[dstat],stat_y,stat_col)
+  print(stat_txt[dstat]..":"..dstat_val,stat_x[dstat],stat_y[dstat],stat_col)
  end
 
  print_outl("genes",7,5,true,16,7)
@@ -462,6 +462,7 @@ end
 function draw_ui_btns(btn_list,mf_btn)
  for buttons_row in all(btn_list) do
   for c_btn in all(buttons_row) do
+  	--draw sprite button
    if (c_btn.sprt) then
     if (c_btn==mf_btn) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
     sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
@@ -469,8 +470,11 @@ function draw_ui_btns(btn_list,mf_btn)
     if (c_btn.btype=="gene slot" and c_btn.gene!=nil) then
      print(c_btn.gene.name,c_btn.x+3,c_btn.y+2,8)
     end
-   else
-    --print(c_btn.label,c_btn.x,c_btn.y,7)
+   --draw gel button
+   elseif (c_btn.gel) then
+   	
+			--draw text only button
+   else 
     if (c_btn==mf_btn) then
       print_outl(c_btn.label,7,1,true,c_btn.x,c_btn.y)
     else
@@ -611,6 +615,35 @@ function draw_panel(x,y,w,h)
  if (panel_core_h>0 and panel_core_w>0) then 
   rectfill(x+6,y+6,x+panel_w-6,y+panel_h-6,6) --core
  end
+end
+
+function draw_gel_btn(x,y,w,h,c_table,txt)
+	local gbtn_w = max(w,8)
+	local gbtn_h = max(w,8)
+ local gbtn_edge_w = max(w-8,0)
+ local gbtn_edge_h = max(h-8,0)
+ local gbtn_core_w = gbtn_edge_w
+ local gbtn_core_h = gbtn_edge_h
+
+ sspr(93,7,4,4,x,y) --top left corner
+ sspr(97,7,4,4,x+gbtn_w-4,y) --top right corner
+ sspr(93,11,4,4,x,y+gbtn_h-4) --bottom left corner
+ sspr(97,11,4,4,x+gbtn_w-4,y+gbtn_h-4) --bottom right corner
+
+ if (gbtn_edge_w>0) then
+  sspr(96,7,2,4,x+4,y,gbtn_edge_w,4) --top edge
+  sspr(96,11,2,4,x+4,y+gbtn_h-4,gbtn_edge_w,4) --bottom edge
+ end
+ if (gbtn_edge_h>0) then
+  sspr(93,10,4,2,x,y+4,4,gbtn_edge_h) --left edge
+  sspr(97,10,4,2,x+gbtn_w-4,y+4,4,gbtn_edge_h) --right edge
+ end
+
+ if (gbtn_core_h>0 and gbtn_core_w>0) then 
+ 	sspr(101,9,4,4,x+4,y+4,gbtn_edge_w,gbtn_edge_h) --core
+  --rectfill(x+6,y+6,x+gbtn_w-6,y+gbtn_h-6,6) 
+ end
+
 end
 
 -->8
