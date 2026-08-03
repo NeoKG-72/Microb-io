@@ -396,11 +396,11 @@ function create_playerorg()
  }
 
  for i=1,9 do
-  add(plyr.act_muts,make_mutation(unpack(mutation_data[i])))
+  add(plyr.act_muts,build_mutation(i))
  end
 
  for i=10,11 do
-  add(plyr.pas_muts,make_mutation(unpack(mutation_data[i])))
+  add(plyr.pas_muts,build_mutation(i))
  end
 
 	add(level_orgs,porg)
@@ -940,8 +940,9 @@ end
 -->8
 --gene and mutation functions
 
-function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,cost,c_table)
+function make_gene(index,name,stat_increased,num_increase,stat_decreased,num_decrease,cost,c_table)
  ngene = {
+ 	index=index,
   name=name,
   stat_increased=stat_increased,
   num_increase=num_increase,
@@ -953,8 +954,13 @@ function make_gene(name,stat_increased,num_increase,stat_decreased,num_decrease,
  return ngene
 end
 
-function make_mutation(name,active,genes,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table,sfx1,sfx2,func)
+function build_mutation(mut_index)
+	return make_mutation(mut_index,unpack(mutation_data[mut_index]))
+end
+
+function make_mutation(index,name,active,genes,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table,sfx1,sfx2,func)
  nmutation = {
+ 	index=index,
   name=name,
   active=active, --boolean, if false, is passive
   genes=genes, --genes required to equip
