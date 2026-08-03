@@ -25,7 +25,7 @@ function _init()
 
  gene_data_src="a|3|0.05|4|0.03|5|2|10,9,0#b|4|0.05|1|0.03|7|2|12,1,7#c|2|0.05|3|0.03|10|2|8,2,7#d|1|0.05|2|0.03|15|2|11,3,7"
  gene_data=sssplit(gene_data_src,"#","|",",")
- mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|5|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
+ mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|5|0|115|59|116|40|12,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|12,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|8,2"
  mutation_data=sssplit(mutation_data_src,"#","|",",")
 
  custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
@@ -97,9 +97,9 @@ function evolution_init()
  f_btn={}
  evo_f_btn={}
 
-	chromossomes={}
- gene_slots={}
- f_gene_slot={}
+  chromossomes={}
+  gene_slots={}
+  f_gene_slot={}
 
 	genes={}
 	mutations={}
@@ -133,19 +133,26 @@ function evolution_init()
  --chromossomes and mutation slots
  local crx,cry
  local mi=0 --mutation index
- local cgi={} --chromo gene indexes
- local cri={3,5,7} --chromo row indexes
- for i,r in pairs(cri) do
+ local cgi={0,0,0,0} --chromo gene indexes
+ local cri={1,2,3} --chromo row indexes
+ for i=1,3 do
+  local gene_indexes = {
+    {1,5,2,6},
+    {2,6,3,7},
+    {3,7,4,8},
+    {5,9,6,10},
+    {6,10,7,11},
+    {7,11,8,12},
+    {9,13,10,14},
+    {10,14,11,15},
+    {11,15,12,16},
+  }
   for c=1,3 do
    mi+=1
    crx=18+(31*(c-1))
    cry=31+(17*(i-1))
    evo_mut_matrix[i][c] = make_mutation_slot(crx+9,cry+2,mi)
-   cgi[1]=mi+(r-1)
-   cgi[2]=mi+r
-   cgi[2]=mi+r+3
-   cgi[4]=mi+r+4
-   chromossomes[mi] = make_chromossome(crx,cry,cgi,evo_mut_matrix[i][c])
+   chromossomes[mi] = make_chromossome(crx,cry,gene_indexes[mi],evo_mut_matrix[i][c])
   end
  end
   
@@ -158,11 +165,11 @@ function evolution_init()
  assign_gene(2,3)
  assign_gene(4,2)
 
- assign_mutation(1,1)
- assign_mutation(5,3)
- assign_mutation(2,4)
- assign_mutation(7,6)
- assign_mutation(4,11)
+ -- assign_mutation(1,1)
+ -- assign_mutation(5,3)
+ -- assign_mutation(2,4)
+ -- assign_mutation(7,6)
+ -- assign_mutation(4,11)
 
  _update=evolution_update
  _draw=evolution_draw
@@ -174,7 +181,9 @@ function evolution_update()
  evo_f_row = f_row
  evo_f_col = f_col
  evo_f_btn = f_btn
+
  if (f_btn.btype=="gene slot") f_gene_slot = f_btn
+ if (#gene_inventory>0) then sel_gene = gene_inventory[#gene_inventory] else sel_gene = nil end
 
  if (btnp(❎)) then --select
   x_pressed=true
@@ -258,10 +267,17 @@ function evolution_draw()
 
  --draw cursor
  if (f_btn!=nil) then
- 	draw_cursor(evo_f_btn.x+evo_f_btn.w-2,evo_f_btn.y+evo_f_btn.h-2)
+ 	draw_cursor(evo_f_btn.x+evo_f_btn.w-2,evo_f_btn.y+evo_f_btn.h-2,"selec")
+ end
+
+ for chromo in all(chromossomes) do
+    for i=1,#chromo.gene_indexes do
+      --print(chromo.gene_indexes[i],chromo.x+10,chromo.y+(6*(i-1)),8)
+    end
  end
 end
 
+--build gene from source data and index
 function build_gene(gene_index)
 	return make_gene(gene_index,unpack(gene_data[gene_index]))
 end
@@ -286,11 +302,12 @@ function make_gene_slot(x,y,gene_index)
 	n_gslot.gene_index=gene_index
 	n_gslot.gene_id=""
   n_gslot.gene=nil
-  n_gslot.chromossome={}
+  n_gslot.chromossomes={}
 	n_gslot.activated=(gene_index!=0)
 	return n_gslot
 end
 
+--build mutation from source data and index
 function build_mutation(mut_index)
 	return make_mutation(mut_index,unpack(mutation_data[mut_index]))
 end
@@ -326,13 +343,15 @@ function make_chromossome(x,y,gene_indexes,mutation_slot)
 		x=x,y=y,
 		sx=8,sy=0,sw=30,sh=16,
 		gene_indexes=gene_indexes,
-  gene_slots={1,2,3,4},
-		genes_l="",
+    gene_slots={},
+		genes_l={},
 		mutation_slot=mutation_slot
 	}
 
- for i=1,#n_chromo.gene_indexes do
-  gene_slots[i].chromossome=n_chromo
+ for i=1,#gene_indexes do
+  -- n_chromo.gene_slots[i] = gene_slots[gene_indexes[i]]
+  add(n_chromo.gene_slots,gene_slots[gene_indexes[i]])
+  add(gene_slots[gene_indexes[i]].chromossomes,n_chromo)
  end
 	n_chromo.mutation_slot.chromossome=n_chromo
 
@@ -344,16 +363,18 @@ function assign_gene(gene_index,gene_id)
  gene_slots[gene_index].gene_id = gene_id
  gene_slots[gene_index].gene = gene
  plyr.genes[gene_index] = gene
- evaluate_chromo(gene_slots[gene_index].chromossome)
+ evaluate_chromos(gene_slots[gene_index])
 end
 
+--assigns currently selected gene to currently selected slot
 function assigns_sel_gene()
   local gene = sel_gene
   local gene_index = f_gene_slot.gene_index
   gene_slots[gene_index].gene_id = gene_id
   gene_slots[gene_index].gene = gene
   plyr.genes[gene_index] = gene
-  evaluate_chromo(gene_slots[gene_index].chromossome)
+  del(gene_inventory,gene)
+  evaluate_chromos(gene_slots[gene_index])
 end
 
 function delete_gene()
@@ -361,7 +382,7 @@ function delete_gene()
   f_gene_slot.gene_id=nil
   f_gene_slot.gene = nil
   plyr.genes[gene_index] = nil
-  evaluate_chromo(f_gene_slot.chromossome)
+  evaluate_chromos(f_gene_slot)
 end
 
 function buy_gene(gene)
@@ -369,7 +390,47 @@ function buy_gene(gene)
   add(gene_inventory,gene)
 end
 
+function evaluate_chromos(gene_slot)
+  for chromo in all(gene_slot.chromossomes) do
+    evaluate_chromo(chromo)
+  end
+end
+
+--evaluate if the chromossome can unlock a mutation, compares the genes attached to the chromossome
+--to all combinations that unlock mutations
 function evaluate_chromo(chromossome)
+  chromossome.genes_l={}
+  local test_mutation = {
+    {5,{"a","b","c","d"}},
+    {2,{"d","d","a","c"}}
+  }
+  local unlock_mut = false
+  local unlocked_mut = nil
+
+  --get names of genes in the attached slots
+  for gene_slot in all(chromossome.gene_slots) do
+    if (gene_slot.gene!=nil) add(chromossome.genes_l,gene_slot.gene.name)
+  end
+
+  --if chromossome does not have all 4 gene slots filled then it cannot have a mutation
+  if (#chromossome.genes_l<4) then
+    unlock_mut = false
+  else
+    local eval_genes_l = chromossome.genes_l
+    for eval_mut in all(test_mutation) do --cycle trough all possible mutations
+      eval_genes_l = chromossome.genes_l
+      for req_gene in all(eval_mut[2]) do --cycle trough the mutation's required genes
+        del(eval_genes_l,req_gene) --if chromossome has one of the genes required by the mutation, remove it from the list
+      end
+      if (#eval_genes_l==0) then --if no genes left in the chromossome's list, mutation is unlocked
+        unlock_mut = true
+        unlocked_mut = eval_mut[1]
+        break
+      end
+    end
+  end
+
+  if (unlock_mut) assign_mutation(chromossome.mutation_slot.mut_index,unlocked_mut)
 end
 
 function assign_mutation(mut_index,mut_id)
@@ -454,14 +515,13 @@ function gene_slot_menu_open(f_gene_slot)
     add(gene_slot_menu_btns[2],make_ui_btn("swap","swap gene",true,gsm_x+4,gsm_y+12,10,5,false,false,0,0,{}))
     add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",true,gsm_x+4,gsm_y+20,10,5,false,false,0,0,{}))
     add(gene_slot_menu_btns[4],make_ui_btn("discard","discard gene",true,gsm_x+4,gsm_y+28,10,5,false,false,0,0,{}))
-    
     gsm_w = 35
     gsm_h = 37
   else
     gsm_x = f_gene_slot.x-5
     gene_slot_menu_btns = {{}}
-    add(gene_slot_menu_btns[1],make_ui_btn("add","add gene",true,gsm_x+4,gsm_y+4,10,5,false,false,0,0,{}))
-   
+    local can_add_gene = (#gene_inventory>0)
+    add(gene_slot_menu_btns[1],make_ui_btn("add","add gene",can_add_gene,gsm_x+4,gsm_y+4,10,5,false,false,0,0,{}))
     gsm_w = 19
     gsm_h = 13
   end
@@ -478,8 +538,10 @@ function gene_slot_menu_update()
 
   if (btnp(❎)) then --select
     x_pressed=true
-    if (f_btn.btype=="add gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,assigns_sel_gene,"text")
-    if (f_btn.btype=="discard gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,delete_gene,"discard this gene?")
+    if (f_btn!=nil) then
+      if (f_btn.btype=="add gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,assigns_sel_gene,"text")
+      if (f_btn.btype=="discard gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,delete_gene,"discard this gene?")
+    end
   else
     x_pressed=false
   end
@@ -502,18 +564,48 @@ function gene_slot_menu_draw()
  draw_ui_btns(gene_slot_menu_btns,f_btn)
 end
 
+function assign_gene_state()
+  f_btn = nil
+  _update = assign_gene_update
+  _draw = assign_gene_draw
+end
+
+function assign_gene_update()
+  
+  if (btnp(❎)) then --confirm
+    x_pressed=true
+  else
+    x_pressed=false
+  end
+  if (btnp(🅾️)) then --cancel
+    o_pressed=true
+    f_row = evo_f_row
+    f_col = evo_f_col
+    f_btn = evo_f_btn
+    _update = evolution_update
+    _draw = evolution_draw
+  else
+    o_pressed=false
+  end
+end
+
+function assign_gene_draw()
+  evolution_draw()
+
+end
+
 -->8
 --ui functions
 
 function make_ui_btn(label,btype,focusable,x,y,w,h,sprt,gel,sx,sy,c_table)
-    local n_btn={
+  local n_btn={
 		label=label,
 		btype=btype,
 		x=x,y=y,w=w,h=h,
 		sprt=sprt or false,
     gel=gel or false,
 		sx=sx,sy=sy,c_table=c_table,
-  focusable=focusable,focused=false,selected=false
+    focusable=focusable,focused=false,selected=false
 	}
 
  return n_btn
@@ -530,13 +622,15 @@ function draw_ui_btns(btn_list,mf_btn)
       if (c_btn.btype=="gene slot" and c_btn.gene!=nil) then
         print(c_btn.gene.name,c_btn.x+3,c_btn.y+2,8)
       end
+
     --draw gel button
     elseif (c_btn.gel) then
-      draw_gel_btn(c_btn.x,c_btn.y,c_btn.w,c_btn.h,c_btn.c_table,c_btn.label,c_btn.focused
-        )
+      draw_gel_btn(c_btn.x,c_btn.y,c_btn.w,c_btn.h,c_btn.c_table,c_btn.label,c_btn.focused)
+
     --draw text only button
     else 
-      if (c_btn==mf_btn) then
+      --if (c_btn==mf_btn and c_btn.focusable) then
+      if (c_btn.focused and c_btn.focusable) then
         print_outl(c_btn.label,7,1,true,c_btn.x,c_btn.y)
       else
         print_outl(c_btn.label,7,"d",true,c_btn.x,c_btn.y)
@@ -566,8 +660,8 @@ function cycle_ui_btns(btn_matrix)
   local nf_btn = btn_matrix[nf_row][nf_col]
   if (f_btn!=nil) f_btn.focused = false
   if (nf_btn!=f_btn) then sfx(8) elseif (btn_pressed) then sfx(9) end
-  f_btn = nf_btn
-  if (f_btn!=nil) f_btn.focused = true
+  if (nf_btn!=nil and nf_btn.focusable) then f_btn = nf_btn else f_btn=nil end
+  if (f_btn!=nil and f_btn.focusable) then f_btn.focused = true end
 end
 
 function confirm_menu_open(pprev_update,pprev_draw,pon_confirm,query_txt)
@@ -702,8 +796,10 @@ function draw_gel_btn(x,y,w,h,c_table,txt,focused)
   print_outl(txt,c_table[4],c_table[5],true,x+5,y+5)
 end
 
-function draw_cursor(x,y)
-	sspr(40,8,7,9,x,y)
+function draw_cursor(x,y,mode)
+  local sprt_tbl = {selec={40,8,7,9},addg={47,8,8,8},move={55,8,9,9},swap={40,17,9,9}}
+  local sprt = sprt_tbl[mode]
+	sspr(sprt[1],sprt[2],sprt[3],sprt[4],x,y)
 end
 
 function draw_gene(gene,x,y)
@@ -739,6 +835,19 @@ end
 
 function draw_chromossomes()
 	for chromo in all(chromossomes) do
+    --draw alleles
+    for i=1,#chromo.gene_slots do
+      local gene = chromo.gene_slots[i].gene
+      if (gene!=nil) do
+        local allele_pos = {1,5,23,27} --index of gene related to chromossome corresponds to a x position to draw allele
+        pal(7,gene.c_table[1])
+        pal(13,gene.c_table[2])
+        sspr(38,0,2,10,chromo.x+allele_pos[i],chromo.y+3)
+        reset_pal()
+      end
+    end
+
+    --recolor chromossome if activated and has mutation equipped
 		if (chromo.mutation_slot.activated) then
 			local col_assocs = {
 				[1]={12,1,5}, --dark blue
@@ -752,9 +861,10 @@ function draw_chromossomes()
 			pal(6,col_assocs[main_col][2])
 			pal(13,col_assocs[main_col][3])
 		end
-  sspr(chromo.sx,chromo.sy,chromo.sw,chromo.sh,chromo.x,chromo.y)
-  reset_pal()
- end
+    sspr(chromo.sx,chromo.sy,chromo.sw,chromo.sh,chromo.x,chromo.y)
+    reset_pal()
+
+  end
 end
 -->8
 --gfx functions
@@ -870,16 +980,16 @@ end
 
 
 __gfx__
-000000000777777000000000000000077777708800000000000000000000000012300dd0dd0007770000000000c0000000880000000c00000002222222000000
-00000000766666677000000000000776666667880000000bbbbb0000333330045670d88daad07fff40000000000cc000880a88000cca00000222222222220000
-0070070076666666670000000000766666666788000000bbb7bbb003337333089ab0d88daad07fff40000030000a0c080a0a0a80ca0a00002222222222222000
-00077000ddddd66666700000000766666ddddd88000000bbb7bbb0033373330cdef00dd0dd007fff40000333000a0aca0a0a0a080a0a00022222222222222200
-0007700000000ddd66677000077666ddd0000088000000b77777b003777773000000dccdbbd0044407003030300a080c0a0a0ac08a0a00222222222222288820
-0070070000000000dd6667777666dd0000000022000000b33733b003117113000000dccdbbd000007f40003000088000cc0acc00088a00222222222288888820
-000000000000000000ddd6666ddd00000000002200000033373330011171110000000dd0dd000000040000300080000000cc0000000802222222228888888882
-00000000000000000000076670000000000000220000000333330000111110000000000000000000000000000000000011000000000002222222288888888882
-000000000000000000000d66d0000000000000225550000000000000000000000700070007000000000000007770001122110000000002222222888888888882
-0000000000000000007776666777000000000022575500000000000000000000777077707770000000777007ffff001222210222200002222228888888888882
+000000000777777000000000000000077777707700000000000000000000000012300dd0dd0007770000000000c0000000880000000c00000002222222000000
+00000000766666677000000000000776666667770000000bbbbb0000333330045670d88daad07fff40000000000cc000880a88000cca00000222222222220000
+0070070076666666670000000000766666666777000000bbb7bbb003337333089ab0d88daad07fff40000030000a0c080a0a0a80ca0a00002222222222222000
+00077000ddddd66666700000000766666ddddd77000000bbb7bbb0033373330cdef00dd0dd007fff40000333000a0aca0a0a0a080a0a00022222222222222200
+0007700000000ddd66677000077666ddd0000077000000b77777b003777773000000dccdbbd0044407003030300a080c0a0a0ac08a0a00222222222222288820
+0070070000000000dd6667777666dd00000000dd000000b33733b003117113000000dccdbbd000007f40003000088000cc0acc00088a00222222222288888820
+000000000000000000ddd6666ddd0000000000dd00000033373330011171110000000dd0dd000000040000300080000000cc0000000802222222228888888882
+00000000000000000000076670000000000000dd0000000333330000111110000000000000000000000000000000000011000000000002222222288888888882
+000000000000000000000d66d0000000000000dd5550000000000000000000000700070007000000000000007770001122110000000002222222888888888882
+00000000000000000077766667770000000000dd575500000000000000000000777077707770000000777007ffff001222210222200002222228888888888882
 000000000000000077666dddd666770000000000577550000000000000000000070007000700000707fff47ffff4412222221222200002222228888888888882
 0000000000000777666dd0000dd6667770000000576655000000000000000000000000000000f07f47ff447ffff4412888821888800002222288888888888882
 000000007777766666d00000000d666667777700566665500000000000000000000000000000000407f4447fff44401288210888800002222288888888888882
