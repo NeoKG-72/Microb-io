@@ -772,12 +772,15 @@ function set_org_stats(org)
    if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
   end
   --stat modification from genes
-  for gene in all(plyr.genes) do
-   stat_mods[gene.stat_increased]+=gene.num_increase
-   stat_mods[gene.stat_decreased]-=gene.num_decrease
+  for i=1,16 do
+   local gene = plyr.genes[i]
+   if (gene != nil) then
+    stat_mods[gene.stat_increased]+=gene.num_increase
+    stat_mods[gene.stat_decreased]-=gene.num_decrease
+   end
   end
   for i=1,#upd_stats do --apply modifications on base stats
-   upd_stats[i]*=(1+stat_mods[i])
+   upd_stats[i]*=(stat_mods[i])
   end
  end
 

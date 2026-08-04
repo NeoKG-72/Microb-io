@@ -81,9 +81,6 @@ function evolution_init()
  n_act_muts=0
  n_pas_muts=0
 
- set_org_stats()
- plyr.c_stats = plyr.n_stats
-
 	evo_btn_matrix={
 		{},{},{},{},{},{},
 	}
@@ -110,8 +107,15 @@ function evolution_init()
 
  buy_gene(build_gene(2))
  buy_gene(build_gene(2))
+ buy_gene(build_gene(2))
+ buy_gene(build_gene(4))
+ buy_gene(build_gene(4))
  buy_gene(build_gene(4))
  buy_gene(build_gene(1))
+ buy_gene(build_gene(1))
+ buy_gene(build_gene(1))
+ buy_gene(build_gene(3))
+ buy_gene(build_gene(3))
  buy_gene(build_gene(3))
 
  evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,6,6,7,7,true,false,46,1,{})
@@ -160,19 +164,16 @@ function evolution_init()
  evo_btn_matrix[6][2] = make_ui_btn("skip","skip_evolve",true,56,106,25,15,false,true,0,0,{10,9,2,7,5})
  evo_btn_matrix[6][3] = make_ui_btn("evolve!","confirm_evolve",true,85,106,36,15,false,true,0,0,{11,3,1,7,5})
 
- assign_gene(1,4)
- assign_gene(6,1)
- assign_gene(2,3)
- assign_gene(4,2)
 
- -- assign_mutation(1,1)
- -- assign_mutation(5,3)
- -- assign_mutation(2,4)
- -- assign_mutation(7,6)
- -- assign_mutation(4,11)
+  -- assign_gene(5,4)
+  -- assign_gene(9,1)
+  -- assign_gene(3,3)
+  -- assign_gene(13,2)
+  set_org_stats()
+  plyr.c_stats = plyr.n_stats
 
- _update=evolution_update
- _draw=evolution_draw
+  _update=evolution_update
+  _draw=evolution_draw
 end
 
 function evolution_update()
@@ -181,6 +182,8 @@ function evolution_update()
  evo_f_row = f_row
  evo_f_col = f_col
  evo_f_btn = f_btn
+
+ --set_org_stats()
 
  if (f_btn.btype=="gene slot") f_gene_slot = f_btn
  if (#gene_inventory>0) then sel_gene = gene_inventory[#gene_inventory] else sel_gene = nil end
@@ -248,19 +251,21 @@ function evolution_draw()
   end
  end
 
- --print organism's stats
- local stat_col = 13
- for dstat,dstat_val in pairs(plyr.n_stats) do
-  local stat_txt = {max_health="hp",atk="at",def="df",max_speed="sp",reg="rg"}
-  local stat_xc = {max_health=18,atk=48,def=80,max_speed=110,reg=18}
-  local stat_y = {max_health=88,atk=88,def=88,max_speed=88,reg=94}
-  local txt = stat_txt[dstat]..":"..dstat_val
-  local stat_x = center_txt(txt,stat_xc[dstat])
+  --print organism's stats
+  local stat_col = 13
+  for dstat,dstat_val in pairs(plyr.n_stats) do
+    local stat_txt = {max_health="hp",atk="at",def="df",max_speed="sp",reg="rg"}
+    local stat_xc = {max_health=18,atk=49,def=80,max_speed=111,reg=18}
+    local stat_y = {max_health=88,atk=88,def=88,max_speed=88,reg=94}
+    local val_txt = clamp_number(dstat_val,4,true)
+    local txt = stat_txt[dstat]..":"..val_txt
+    local stat_x = center_txt(txt,stat_xc[dstat])
 
-  if (dstat_val>plyr.c_stats[dstat]) then stat_col = 3
-  elseif (dstat_val<plyr.c_stats[dstat]) then stat_col = 8 end
-  print(txt,stat_x,stat_y[dstat],stat_col)
- end
+    if (dstat_val>plyr.c_stats[dstat]) then stat_col = 3
+    elseif (dstat_val<plyr.c_stats[dstat]) then stat_col = 8
+    else stat_col = 13 end
+    print(txt,stat_x,stat_y[dstat],stat_col)
+  end
 
  print_outl("genes",7,5,true,16,7)
  print_outl(pad_number(nucleos,4,false),7,5,true,16,16)
@@ -268,12 +273,6 @@ function evolution_draw()
  --draw cursor
  if (f_btn!=nil) then
  	draw_cursor(evo_f_btn.x+evo_f_btn.w-2,evo_f_btn.y+evo_f_btn.h-2,"selec")
- end
-
- for chromo in all(chromossomes) do
-    for i=1,#chromo.gene_indexes do
-      --print(chromo.gene_indexes[i],chromo.x+10,chromo.y+(6*(i-1)),8)
-    end
  end
 end
 
@@ -303,7 +302,7 @@ function make_gene_slot(x,y,gene_index)
 	n_gslot.gene_id=""
   n_gslot.gene=nil
   n_gslot.chromossomes={}
-	n_gslot.activated=(gene_index!=0)
+	n_gslot.activated=false
 	return n_gslot
 end
 
@@ -335,6 +334,7 @@ function make_mutation_slot(x,y,mut_index)
 	n_mslot.mut_index=mut_index
 	n_mslot.mutation={}
 	n_mslot.activated=false
+  n_mslot.chromossome={}
 	return n_mslot
 end
 
@@ -360,20 +360,22 @@ end
 
 function assign_gene(gene_index,gene_id)
 	local gene = build_gene(gene_id)
+  plyr.genes[gene_index] = gene
 	gene_slots[gene_index].gene_id = gene_id
 	gene_slots[gene_index].gene = gene
-	plyr.genes[gene_index] = gene
 	evaluate_chromos(gene_slots[gene_index])
+  set_org_stats()
 end
 
 --assigns currently selected gene to currently selected slot
 function assigns_sel_gene()
 	local gene = sel_gene
 	local gene_index = f_gene_slot.gene_index
-	gene_slots[gene_index].gene_id = gene_id
+  plyr.genes[gene_index] = gene
+	gene_slots[gene_index].gene_id = f_gene_slot.gene_id
 	gene_slots[gene_index].gene = gene
-	plyr.genes[gene_index] = gene
 	del(gene_inventory,gene)
+  set_org_stats()
 	evaluate_chromos(gene_slots[gene_index])
 end
 
@@ -382,6 +384,7 @@ function delete_gene()
 	f_gene_slot.gene_id=nil
 	f_gene_slot.gene = nil
 	plyr.genes[gene_index] = nil
+  set_org_stats()
 	evaluate_chromos(f_gene_slot)
 end
 
@@ -394,6 +397,7 @@ function evaluate_chromos(gene_slot)
 	for chromo in all(gene_slot.chromossomes) do
 		evaluate_chromo(chromo)
 	end
+  set_org_stats()
 end
 
 --evaluate if the chromossome can unlock a mutation, compares the genes attached to the chromossome
@@ -411,7 +415,7 @@ function evaluate_chromo(chromossome)
 
   --get names of genes in the attached slots
   for gene_slot in all(chromossome.gene_slots) do
-    if (gene_slot.gene!=nil) then add(chromossome.genes_l,gene_slot.gene.name) else add(chromossome.genes_l,"_") end
+    if (gene_slot.gene!=nil) add(chromossome.genes_l,gene_slot.gene.name)
   end
 
   --if chromossome does not have all 4 gene slots filled then it cannot have a mutation
@@ -420,6 +424,7 @@ function evaluate_chromo(chromossome)
   else
     local eval_genes_l = copy_table(chromossome.genes_l)
     for eval_mut in all(test_mutation) do --cycle through all possible mutations
+      eval_genes_l = copy_table(chromossome.genes_l)
       unlock_mut = false
       for req_gene in all(eval_mut[2]) do --cycle through the mutation's required genes
         if (has(eval_genes_l,req_gene)) del(eval_genes_l,req_gene) --if chromossome has one of the genes required by the mutation, remove it from the list
@@ -434,17 +439,14 @@ function evaluate_chromo(chromossome)
 
   if (unlock_mut) then 
   	assign_mutation(chromossome.mutation_slot.mut_index,unlocked_mut)
+    --if did not have mutation before, play unlocking effect
   else
-  	delete_mutation()
+  	delete_mutation(chromossome.mutation_slot)
+    --if did have mutation before, play deleting effect
   end
 end
 
 function assign_mutation(mut_index,mut_id)
-	-- local gene = build_gene(gene_id)
-	-- gene_slots[gene_index].gene_id = gene_id
-	-- gene_slots[gene_index].gene = gene
-	-- plyr.genes[gene_index] = gene
-	-- evaluate_chromo(gene_slots[gene_index].chromossome)
 	local mutation = build_mutation(mut_id)
 	local mut_slot = chromossomes[mut_index].mutation_slot
 	mut_slot.mut_index = mut_index
@@ -453,13 +455,10 @@ function assign_mutation(mut_index,mut_id)
 	plyr.mutations[mut_index] = mutations
 end
 
-function delete_mutation(mutation_slot,mutation_index)
-	-- local gene_index = f_gene_slot.gene_index
-	-- f_gene_slot.gene_id=nil
-	-- f_gene_slot.gene = nil
-	-- plyr.genes[gene_index] = nil
-	-- evaluate_chromos(f_gene_slot)
-
+function delete_mutation(mutation_slot)
+  mutation_slot.mutation = nil
+  mutation_slot.activated = false
+  plyr.mutations[mutation_slot.mut_index] = nil
 end
 
 --enhance later
@@ -474,7 +473,7 @@ function set_org_stats()
 	local upd_stats={}
 
 	--stat modifiers
-	local stat_mods={0,0,0,0,0}
+	local stat_mods={1,1,1,1,1}
 
 	--stats in this scope are referenced from index
 	--[1] max health
@@ -493,12 +492,15 @@ function set_org_stats()
 		if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
 	end
 	--stat modification from genes
-	for gene in all(plyr.genes) do
-		stat_mods[gene.stat_increased]+=gene.num_increase
-		stat_mods[gene.stat_decreased]-=gene.num_decrease
+  for i=1,16 do
+    local gene = plyr.genes[i]
+    if (gene != nil) then
+    	stat_mods[gene.stat_increased]+=gene.num_increase
+  		stat_mods[gene.stat_decreased]-=gene.num_decrease
+    end
 	end
 	for i=1,#upd_stats do --apply modifications on base stats
-	--upd_stats[i]*=(1+stat_mods[i])
+  	upd_stats[i]*=(stat_mods[i])
 	end
 
 	stats.max_health=upd_stats[1]
@@ -878,11 +880,116 @@ function draw_chromossomes()
 		end
     sspr(chromo.sx,chromo.sy,chromo.sw,chromo.sh,chromo.x,chromo.y)
     reset_pal()
-
   end
 end
 -->8
 --gfx functions
+
+--create fx particle (dot/circle)
+function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,oval,fill,c_table)
+  local fx={
+    x=x,y=y,
+    t=0,die=die,
+    dx=dx,dy=dy,
+    grav=grav,
+    grow=grow,
+    shrink=shrink,
+    sprit=false,
+    txt=false,
+    oval=oval,
+    r=r or 1,
+    fill=fill, --0: filled, 1: checkered, 2: hollow
+    c=0,
+    c_table=c_table
+  }
+  add(fx_table,fx)
+end
+
+--create fx particle (sprite)
+function add_sprfx(fx_table,x,y,die,dx,dy,grav,sx,sy,sw,sh,outl_col)
+ local fx={
+  x=x,y=y,
+  t=0,die=die,
+  dx=dx,dy=dy,
+  grav=grav,
+  grow=false,
+  shrink=false,
+  sprit=true,
+  txt=false,
+  sx=sx,sy=sy,sw=sw,sh=sh,
+  r=(sw!=nil) and sw or 1,
+  outl_col=outl_col
+ }
+ add(fx_table,fx)
+end
+
+--update fx particles
+function upd_fx(fx_table)
+  for fx in all(fx_table) do
+    
+    --lifetime
+    fx.t+=1
+    if (fx.t>fx.die) then del(fx_table,fx) end
+    
+    if (not fx.sprit) then --if fx is dot/circle, set color
+      if fx.t/fx.die < 1/#fx.c_table then
+        fx.c=fx.c_table[1]
+      elseif fx.t/fx.die < 2/#fx.c_table then
+        fx.c=fx.c_table[2]
+      elseif fx.t/fx.die < 3/#fx.c_table then
+        fx.c=fx.c_table[3]
+      elseif fx.t/fx.die < 4/#fx.c_table then
+        fx.c=fx.c_table[4]
+      end
+    end
+    
+    --physics
+    fx.dy+=fx.grav
+
+    if (fx.grow) fx.r+=.15
+    if (fx.shrink) fx.r-=.15
+    
+    --movement
+    fx.x+=fx.dx
+    fx.y+=fx.dy
+  end
+end
+
+--renders fx particles
+function draw_fx(fx_table)
+  for fx in all(fx_table) do
+    
+    if (fx.sprit) then --if particle is sprite
+     if (fx.outl_col != nil) then outl_spr(fx.sx,fx.sy,fx.sw,fx.sh,fx.outl_col,fx.x,fx.y,false) end
+     sspr(fx.sx,fx.sy,fx.sw,fx.sh,fx.x,fx.y)
+    
+    else --if particle is dot/circle
+      --draw pixel for size 1, draw
+      --circle for larger
+      if fx.r<=1 then
+        pset(fx.x,fx.y,fx.c)
+      else
+        if (fx.fill==1) fillp(▒)
+        if (fx.oval) then --oval
+          local params={fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c}
+          if (fx.fill==0 or fx.fill==1) then
+            ovalfill(unpack(params))
+          else
+            oval(unpack(params))
+          end
+        else --circle
+         local params={fx.x,fx.y,fx.r,fx.c}
+         if (fx.fill==0 or fx.fill==1) then
+          circfill(unpack(params))
+         else
+          circ(unpack(params))
+         end
+        end
+      end
+     fillp()
+    end
+  end
+end
 
 function reset_pal()
  pal()
@@ -978,6 +1085,16 @@ function pad_number(num,length,right)
  else
   return "0"..pad_number(num,length-1,right)
  end 
+end
+
+function clamp_number(num,length,right)
+  local txt = tostr(num)
+  if (#txt<=length) return num
+  if (right) then
+    return sub(txt,1,length)
+  else
+    return sub(txt,#txt-length,#txt)
+  end
 end
 
 function center_txt(txt,center_x)
