@@ -359,41 +359,41 @@ function make_chromossome(x,y,gene_indexes,mutation_slot)
 end
 
 function assign_gene(gene_index,gene_id)
- local gene = build_gene(gene_id)
- gene_slots[gene_index].gene_id = gene_id
- gene_slots[gene_index].gene = gene
- plyr.genes[gene_index] = gene
- evaluate_chromos(gene_slots[gene_index])
+	local gene = build_gene(gene_id)
+	gene_slots[gene_index].gene_id = gene_id
+	gene_slots[gene_index].gene = gene
+	plyr.genes[gene_index] = gene
+	evaluate_chromos(gene_slots[gene_index])
 end
 
 --assigns currently selected gene to currently selected slot
 function assigns_sel_gene()
-  local gene = sel_gene
-  local gene_index = f_gene_slot.gene_index
-  gene_slots[gene_index].gene_id = gene_id
-  gene_slots[gene_index].gene = gene
-  plyr.genes[gene_index] = gene
-  del(gene_inventory,gene)
-  evaluate_chromos(gene_slots[gene_index])
+	local gene = sel_gene
+	local gene_index = f_gene_slot.gene_index
+	gene_slots[gene_index].gene_id = gene_id
+	gene_slots[gene_index].gene = gene
+	plyr.genes[gene_index] = gene
+	del(gene_inventory,gene)
+	evaluate_chromos(gene_slots[gene_index])
 end
 
 function delete_gene()
-  local gene_index = f_gene_slot.gene_index
-  f_gene_slot.gene_id=nil
-  f_gene_slot.gene = nil
-  plyr.genes[gene_index] = nil
-  evaluate_chromos(f_gene_slot)
+	local gene_index = f_gene_slot.gene_index
+	f_gene_slot.gene_id=nil
+	f_gene_slot.gene = nil
+	plyr.genes[gene_index] = nil
+	evaluate_chromos(f_gene_slot)
 end
 
 function buy_gene(gene)
-  nucleos = max(0,nucleos-gene.cost)
-  add(gene_inventory,gene)
+	nucleos = max(0,nucleos-gene.cost)
+	add(gene_inventory,gene)
 end
 
 function evaluate_chromos(gene_slot)
-  for chromo in all(gene_slot.chromossomes) do
-    evaluate_chromo(chromo)
-  end
+	for chromo in all(gene_slot.chromossomes) do
+		evaluate_chromo(chromo)
+	end
 end
 
 --evaluate if the chromossome can unlock a mutation, compares the genes attached to the chromossome
@@ -402,25 +402,27 @@ function evaluate_chromo(chromossome)
   chromossome.genes_l={}
   local test_mutation = {
     {5,{"a","b","c","d"}},
-    {2,{"d","d","a","c"}}
+    {1,{"a","a","b","b"}},
+    {2,{"d","d","a","c"}},
+    {7,{"a","c","b","b"}}
   }
   local unlock_mut = false
   local unlocked_mut = nil
 
   --get names of genes in the attached slots
   for gene_slot in all(chromossome.gene_slots) do
-    if (gene_slot.gene!=nil) add(chromossome.genes_l,gene_slot.gene.name)
+    if (gene_slot.gene!=nil) then add(chromossome.genes_l,gene_slot.gene.name) else add(chromossome.genes_l,"_") end
   end
 
   --if chromossome does not have all 4 gene slots filled then it cannot have a mutation
   if (#chromossome.genes_l<4) then
     unlock_mut = false
   else
-    local eval_genes_l = chromossome.genes_l
-    for eval_mut in all(test_mutation) do --cycle trough all possible mutations
-      eval_genes_l = chromossome.genes_l
-      for req_gene in all(eval_mut[2]) do --cycle trough the mutation's required genes
-        del(eval_genes_l,req_gene) --if chromossome has one of the genes required by the mutation, remove it from the list
+    local eval_genes_l = copy_table(chromossome.genes_l)
+    for eval_mut in all(test_mutation) do --cycle through all possible mutations
+      unlock_mut = false
+      for req_gene in all(eval_mut[2]) do --cycle through the mutation's required genes
+        if (has(eval_genes_l,req_gene)) del(eval_genes_l,req_gene) --if chromossome has one of the genes required by the mutation, remove it from the list
       end
       if (#eval_genes_l==0) then --if no genes left in the chromossome's list, mutation is unlocked
         unlock_mut = true
@@ -430,21 +432,34 @@ function evaluate_chromo(chromossome)
     end
   end
 
-  if (unlock_mut) assign_mutation(chromossome.mutation_slot.mut_index,unlocked_mut)
+  if (unlock_mut) then 
+  	assign_mutation(chromossome.mutation_slot.mut_index,unlocked_mut)
+  else
+  	delete_mutation()
+  end
 end
 
 function assign_mutation(mut_index,mut_id)
- -- local gene = build_gene(gene_id)
- -- gene_slots[gene_index].gene_id = gene_id
- -- gene_slots[gene_index].gene = gene
- -- plyr.genes[gene_index] = gene
- -- evaluate_chromo(gene_slots[gene_index].chromossome)
- local mutation = build_mutation(mut_id)
- local mut_slot = chromossomes[mut_index].mutation_slot
- mut_slot.mut_index = mut_index
- mut_slot.mutation = mutation
- mut_slot.activated = true
- plyr.mutations[mut_index] = mutations
+	-- local gene = build_gene(gene_id)
+	-- gene_slots[gene_index].gene_id = gene_id
+	-- gene_slots[gene_index].gene = gene
+	-- plyr.genes[gene_index] = gene
+	-- evaluate_chromo(gene_slots[gene_index].chromossome)
+	local mutation = build_mutation(mut_id)
+	local mut_slot = chromossomes[mut_index].mutation_slot
+	mut_slot.mut_index = mut_index
+	mut_slot.mutation = mutation
+	mut_slot.activated = true
+	plyr.mutations[mut_index] = mutations
+end
+
+function delete_mutation(mutation_slot,mutation_index)
+	-- local gene_index = f_gene_slot.gene_index
+	-- f_gene_slot.gene_id=nil
+	-- f_gene_slot.gene = nil
+	-- plyr.genes[gene_index] = nil
+	-- evaluate_chromos(f_gene_slot)
+
 end
 
 --enhance later
@@ -452,48 +467,48 @@ end
 --leveling up, getting new genes or mutations
 --if org is npc, ignore genes and mutations
 function set_org_stats()
- --set base stats first
- local stats={}
+	--set base stats first
+	local stats={}
 
- --base stats
- local upd_stats={}
+	--base stats
+	local upd_stats={}
 
- --stat modifiers
- local stat_mods={0,0,0,0,0}
+	--stat modifiers
+	local stat_mods={0,0,0,0,0}
 
- --stats in this scope are referenced from index
- --[1] max health
- --[2] attack
- --[3] defense
- --[4] max speed
- --[5] regeneration
- upd_stats[1]=flr(10+(plyr.level*0.75)) --max health
- upd_stats[2]=flr(1.7+plyr.level/3) --attack
- upd_stats[3]=flr(0.8+plyr.level/3) --defense
- upd_stats[4]=min(6,1+(plyr.level/10)*0.5) --max speed
- upd_stats[5]=(plyr.level/5)*0.2 --regeneration
- 
-  --stat modifications from passive mutations
-  for mutation in all(plyr.pas_muts) do
-   if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
-  end
-  --stat modification from genes
-  for gene in all(plyr.genes) do
-   stat_mods[gene.stat_increased]+=gene.num_increase
-   stat_mods[gene.stat_decreased]-=gene.num_decrease
-  end
-  for i=1,#upd_stats do --apply modifications on base stats
-   --upd_stats[i]*=(1+stat_mods[i])
-  end
+	--stats in this scope are referenced from index
+	--[1] max health
+	--[2] attack
+	--[3] defense
+	--[4] max speed
+	--[5] regeneration
+	upd_stats[1]=flr(10+(plyr.level*0.75)) --max health
+	upd_stats[2]=flr(1.7+plyr.level/3) --attack
+	upd_stats[3]=flr(0.8+plyr.level/3) --defense
+	upd_stats[4]=min(6,1+(plyr.level/10)*0.5) --max speed
+	upd_stats[5]=(plyr.level/5)*0.2 --regeneration
 
- stats.max_health=upd_stats[1]
- stats.atk=upd_stats[2]
- stats.def=upd_stats[3]
- stats.max_speed=upd_stats[4]
- stats.reg=upd_stats[5]
- --stats.acc=0.3
- plyr.n_stats=stats
- plyr.stat_mods=stat_mods
+	--stat modifications from passive mutations
+	for mutation in all(plyr.pas_muts) do
+		if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
+	end
+	--stat modification from genes
+	for gene in all(plyr.genes) do
+		stat_mods[gene.stat_increased]+=gene.num_increase
+		stat_mods[gene.stat_decreased]-=gene.num_decrease
+	end
+	for i=1,#upd_stats do --apply modifications on base stats
+	--upd_stats[i]*=(1+stat_mods[i])
+	end
+
+	stats.max_health=upd_stats[1]
+	stats.atk=upd_stats[2]
+	stats.def=upd_stats[3]
+	stats.max_speed=upd_stats[4]
+	stats.reg=upd_stats[5]
+	--stats.acc=0.3
+	plyr.n_stats=stats
+	plyr.stat_mods=stat_mods
 end
 
 function test()
@@ -932,6 +947,27 @@ end
 
 function read_args(str)
  return unpack(split(str))
+end
+
+function has(table,value)
+	local has = false
+	
+	for item in all(table) do
+		if (item==value) then
+			has = true
+			break
+		end
+	end
+
+	return has
+end
+
+function copy_table(table)
+	local ntable = {}
+	for index,item in pairs(table) do
+		ntable[index] = item
+	end
+	return ntable
 end
 
 --pads out a number adding 0's to either side of it
