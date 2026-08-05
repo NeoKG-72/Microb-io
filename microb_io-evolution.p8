@@ -188,18 +188,15 @@ function evolution_update()
  if (f_btn.btype=="gene slot") f_gene_slot = f_btn
  if (#gene_inventory>0) then sel_gene = gene_inventory[#gene_inventory] else sel_gene = nil end
 
+  x_pressed = btnp(❎)
+  o_pressed = btnp(🅾️)
+
  if (btnp(❎)) then --select
-  x_pressed=true
   if (f_btn.btype=="gene slot") then
    gene_slot_menu_open(gene_slots[f_btn.gene_index])
   end
- else
-  x_pressed=false
  end
  if (btnp(🅾️)) then --back
-  o_pressed=true
- else
-  o_pressed=false
  end
 end
 
@@ -243,7 +240,7 @@ function evolution_draw()
  --draw gene inventory
  if (#gene_inventory>0) then --has genes in inventory
   if (#gene_inventory>9) then --has more genes in inventory than can fit in screen
-    --draw "more genes" icon
+    sspr(64,8,11,3,111,8) --draw "more genes" icon
   end
   for i=0,8 do
    local dgene = gene_inventory[#gene_inventory-i]
@@ -553,24 +550,19 @@ function gene_slot_menu_update()
   gen_slt_men_f_row = f_row
   gen_slt_men_f_btn = f_btn
 
+  x_pressed = btnp(❎)
+  o_pressed = btnp(🅾️)
+
   if (btnp(❎)) then --select
-    x_pressed=true
     if (f_btn!=nil) then
-      if (f_btn.btype=="add gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,assigns_sel_gene,"text")
+      --if (f_btn.btype=="add gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,assigns_sel_gene,"text")
+      if (f_btn.btype=="add gene") assign_gene_state()
       if (f_btn.btype=="discard gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,delete_gene,"discard this gene?")
+      if (f_btn.btype=="replace gene") assign_gene_state()
     end
-  else
-    x_pressed=false
   end
   if (btnp(🅾️)) then --back
-    o_pressed=true
-    f_row = evo_f_row
-    f_col = evo_f_col
-    f_btn = evo_f_btn
-    _update = evolution_update
-    _draw = evolution_draw
-  else
-    o_pressed=false
+    return_evo_screen()
   end
 end
 
@@ -582,33 +574,53 @@ function gene_slot_menu_draw()
 end
 
 function assign_gene_state()
-  f_btn = nil
+  available_genes = remove_duplicates(gene_inventory) --get unique genes available in inventory
+
+  --if slot already has a gene, try to remove it from the list of available genes
+  if (f_gene_slot.gene != nil) then
+    for gene in all(available_genes) do
+      if (gene.name == f_gene_slot.gene.name) then
+        del(available_genes,gene)
+        break
+      end
+    end
+  end
+
+  sel_gene_index = 1
+  sel_gene = available_genes[1]
+
   _update = assign_gene_update
   _draw = assign_gene_draw
 end
 
 function assign_gene_update()
-  
-  if (btnp(❎)) then --confirm
-    x_pressed=true
-  else
-    x_pressed=false
+  x_pressed = btnp(❎) or btn(❎)
+  o_pressed = btnp(🅾️) or btn(🅾️)
+
+  --cycle available genes to assign
+  if (btnp(⬅️)) sel_gene_index-=1
+  if (btnp(➡️)) sel_gene_index+=1
+  if (sel_gene_index>#available_genes) then
+    sel_gene_index=1
+  elseif (sel_gene_index<=0) then
+    sel_gene_index=#available_genes
   end
-  if (btnp(🅾️)) then --cancel
-    o_pressed=true
-    f_row = evo_f_row
-    f_col = evo_f_col
-    f_btn = evo_f_btn
-    _update = evolution_update
-    _draw = evolution_draw
-  else
-    o_pressed=false
+  sel_gene = available_genes[sel_gene_index]
+
+  if (btnp(❎)) then --confirm, assigns the selected gene in the selected slot
+    assigns_sel_gene()
+    return_evo_screen()
+  end
+  if (btnp(🅾️)) then --cancel, return to evolution screen
+    return_evo_screen()
   end
 end
 
 function assign_gene_draw()
   evolution_draw()
 
+  draw_gene(sel_gene,f_gene_slot.x+1,f_gene_slot.y+1)
+  draw_cursor(50,5,"selec")
 end
 
 -->8
@@ -708,26 +720,21 @@ function confirm_menu_update()
 
   local cancel = false
 
+  x_pressed = btnp(❎)
+  o_pressed = btnp(🅾️)
+
   if (btnp(❎)) then --select
-    x_pressed=true
     if (f_btn.btype=="cancel") then
       cancel = true
     elseif (f_btn.btype=="confirm") then
       on_confirm()
-      f_row = evo_f_row
-      f_col = evo_f_col
-      f_btn = evo_f_btn
-      _update = evolution_update
-      _draw = evolution_draw
+      return_evo_screen()
     end
   else
-    x_pressed=false
   end
   if (btnp(🅾️) or cancel) then --back
-    o_pressed=true
     return_prev_btn_state()
   else
-    o_pressed=false
   end
 end
 
@@ -746,6 +753,14 @@ function return_prev_btn_state()
  f_btn = prev_f_btn
  _update = prev_update
  _draw = prev_draw
+end
+
+function return_evo_screen()
+  f_row = evo_f_row
+  f_col = evo_f_col
+  f_btn = evo_f_btn
+  _update = evolution_update
+  _draw = evolution_draw
 end
 
 function draw_panel(x,y,w,h)
@@ -1051,7 +1066,6 @@ function map_range(in_value,in_min,in_max,out_min,out_max,in_bounds)
  end
 end
 
-
 function read_args(str)
  return unpack(split(str))
 end
@@ -1077,6 +1091,36 @@ function copy_table(table)
 	return ntable
 end
 
+function remove_duplicates(table)
+  local seen = {}
+  local unique = {}
+  
+  for item in all(table) do
+    local key = ""
+    for k,v in pairs(item) do
+      local val=""
+
+      if (type(v)=="table") do
+        local subv = ""
+        for sv in all(v) do
+          subv..=sv
+        end
+        val..=subv
+      else
+        val = v
+      end
+      
+      key..=k.."="..val..","
+    end
+    if not seen[key] then
+      seen[key] = true
+      add(unique, item)
+    end
+  end
+  
+  return unique
+end
+
 --pads out a number adding 0's to either side of it
 function pad_number(num,length,right)
  if (#tostr(num)>=length) return num
@@ -1087,6 +1131,7 @@ function pad_number(num,length,right)
  end 
 end
 
+--clamps a number into a fixed ammount of digits (counting a decimal dot)
 function clamp_number(num,length,right)
   local txt = tostr(num)
   if (#txt<=length) return num
