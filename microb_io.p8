@@ -752,7 +752,7 @@ function set_org_stats(org)
  local upd_stats={}
 
  --stat modifiers
- local stat_mods={0,0,0,0,0}
+ local stat_mods={1,1,1,1,1}
 
  --stats in this scope are referenced from index
  --[1] max health
