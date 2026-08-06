@@ -93,6 +93,10 @@ function evolution_init()
  evo_f_row,evo_f_col=1,1
  f_btn={}
  evo_f_btn={}
+  show_cursor = true
+  cursor_mode = "selec"
+  cursor_x = 200
+  cursor_y = 200
 
   chromossomes={}
   gene_slots={}
@@ -183,10 +187,16 @@ function evolution_update()
  evo_f_col = f_col
  evo_f_btn = f_btn
 
+  --draw cursor
+ if (f_btn!=nil) then
+  cursor_x = evo_f_btn.x + evo_f_btn.w-2
+  cursor_y = evo_f_btn.y + evo_f_btn.h-2
+  cursor_mode = "selec"
+ end
+
  --set_org_stats()
 
  if (f_btn.btype=="gene slot") f_gene_slot = f_btn
- if (#gene_inventory>0) then sel_gene = gene_inventory[#gene_inventory] else sel_gene = nil end
 
   x_pressed = btnp(❎)
   o_pressed = btnp(🅾️)
@@ -244,7 +254,7 @@ function evolution_draw()
   end
   for i=0,8 do
    local dgene = gene_inventory[#gene_inventory-i]
-   if (dgene!=nil) draw_gene(dgene,40+(8*i),6)
+   if (dgene!=nil) draw_gene(dgene,39+(8*i),6)
   end
  end
 
@@ -267,10 +277,7 @@ function evolution_draw()
  print_outl("genes",7,5,true,16,7)
  print_outl(pad_number(nucleos,4,false),7,5,true,16,16)
 
- --draw cursor
- if (f_btn!=nil) then
- 	draw_cursor(evo_f_btn.x+evo_f_btn.w-2,evo_f_btn.y+evo_f_btn.h-2,"selec")
- end
+ draw_cursor()
 end
 
 --build gene from source data and index
@@ -550,13 +557,14 @@ function gene_slot_menu_update()
   gen_slt_men_f_row = f_row
   gen_slt_men_f_btn = f_btn
 
-  x_pressed = btnp(❎)
-  o_pressed = btnp(🅾️)
+  x_pressed = btn(❎)
+  o_pressed = btn(🅾️)
 
   if (btnp(❎)) then --select
     if (f_btn!=nil) then
       --if (f_btn.btype=="add gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,assigns_sel_gene,"text")
       if (f_btn.btype=="add gene") assign_gene_state()
+      if (f_btn.btype=="move gene") move_gene_state()
       if (f_btn.btype=="discard gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,delete_gene,"discard this gene?")
       if (f_btn.btype=="replace gene") assign_gene_state()
     end
@@ -588,14 +596,15 @@ function assign_gene_state()
 
   sel_gene_index = 1
   sel_gene = available_genes[1]
+  cursor_mode = "addg"
 
   _update = assign_gene_update
   _draw = assign_gene_draw
 end
 
 function assign_gene_update()
-  x_pressed = btnp(❎) or btn(❎)
-  o_pressed = btnp(🅾️) or btn(🅾️)
+  x_pressed = btn(❎)
+  o_pressed = btn(🅾️)
 
   --cycle available genes to assign
   if (btnp(⬅️)) sel_gene_index-=1
@@ -617,10 +626,58 @@ function assign_gene_update()
 end
 
 function assign_gene_draw()
+  cursor_x = f_gene_slot.x + 6
+  cursor_y = f_gene_slot.y + 7
   evolution_draw()
 
   draw_gene(sel_gene,f_gene_slot.x+1,f_gene_slot.y+1)
-  draw_cursor(50,5,"selec")
+  sspr(39,27,13,13,f_gene_slot.x-2,f_gene_slot.y-2) --frame selected gene
+
+  --arrows
+  if (btn(➡️)) pal({[7]=6,[6]=13,[13]=1})
+  sspr(58,18,5,7,f_gene_slot.x+12,f_gene_slot.y+1)
+  reset_pal()
+  if (btn(⬅️)) pal({[7]=6,[6]=13,[13]=1})
+  sspr(58,18,5,7,f_gene_slot.x-8,f_gene_slot.y+1,5,7,true)
+  reset_pal()
+
+  draw_cursor()
+end
+
+function move_gene_state()
+  sel_gene = f_gene_slot.gene
+  sel_gene_prev_slot = f_gene_slot
+  --sel_slot_row = f_row
+  --sel_slot_col = 
+  genes_btn_matrix = copy_table(evo_btn_matrix)
+  deli(genes_btn_matrix,6)
+  deli(genes_btn_matrix,1)
+
+  cursor_mode = "move"
+
+  _update = move_gene_update
+  _draw = move_gene_draw
+end
+
+function move_gene_update()
+
+  f_row = mid(3,f_row,4)
+  cycle_ui_btns(evo_btn_matrix)
+ 
+
+  if (btnp(❎)) then --confirm, assigns the selected gene in the selected slot
+    assigns_sel_gene()
+    return_evo_screen()
+  end
+  if (btnp(🅾️)) then --cancel, return to evolution screen
+    return_evo_screen()
+  end
+end
+
+function move_gene_draw()
+  evolution_draw()
+  print(f_row,5,20)
+  print(f_col,5,26)
 end
 
 -->8
@@ -828,10 +885,10 @@ function draw_gel_btn(x,y,w,h,c_table,txt,focused)
   print_outl(txt,c_table[4],c_table[5],true,x+5,y+5)
 end
 
-function draw_cursor(x,y,mode)
+function draw_cursor()
   local sprt_tbl = {selec={40,8,7,9},addg={47,8,8,8},move={55,8,9,9},swap={40,17,9,9}}
-  local sprt = sprt_tbl[mode]
-	sspr(sprt[1],sprt[2],sprt[3],sprt[4],x,y)
+  local sprt = sprt_tbl[cursor_mode]
+  if (show_cursor) sspr(sprt[1],sprt[2],sprt[3],sprt[4],cursor_x,cursor_y)
 end
 
 function draw_gene(gene,x,y)
