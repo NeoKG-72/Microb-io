@@ -59,7 +59,6 @@ end
 
 -->8
 --evolution screen state
-
 function evolution_init()
 	--player data
  plyr={
@@ -108,6 +107,8 @@ function evolution_init()
 
  gene_inventory={}
  sel_gene = build_gene(3)
+
+ swap_gene_state = false
 
  buy_gene(build_gene(2))
  buy_gene(build_gene(2))
@@ -232,26 +233,20 @@ function evolution_draw()
 
  --draw gene slots
  for gen_slot in all(gene_slots) do
-  if (gen_slot.gene!=nil) then
-   draw_gene(gen_slot.gene,gen_slot.x+1,gen_slot.y+1)
-  end
+  if (gen_slot.gene!=nil) draw_gene(gen_slot.gene,gen_slot.x+1,gen_slot.y+1)
  end
 
  --draw mutation slots
  for mutations_row in all(evo_mut_matrix) do
  	for c_mut in all(mutations_row) do
  		sspr(c_mut.sx,c_mut.sy,c_mut.w,c_mut.h,c_mut.x,c_mut.y)
- 		if (c_mut.activated) then
- 			draw_mutation_crystal(c_mut.mutation,c_mut.x+1,c_mut.y+1,false)
- 		end
+ 		if (c_mut.activated) draw_mutation_crystal(c_mut.mutation,c_mut.x+1,c_mut.y+1,false)
  	end
  end
 
  --draw gene inventory
  if (#gene_inventory>0) then --has genes in inventory
-  if (#gene_inventory>9) then --has more genes in inventory than can fit in screen
-    sspr(64,8,11,3,111,8) --draw "more genes" icon
-  end
+  if (#gene_inventory>9) sspr(64,8,11,3,111,8) --draw "more genes" icon
   for i=0,8 do
    local dgene = gene_inventory[#gene_inventory-i]
    if (dgene!=nil) draw_gene(dgene,39+(8*i),6)
@@ -529,19 +524,19 @@ function gene_slot_menu_open(f_gene_slot)
   gsm_y = f_gene_slot.y+10
 
   gene_slot_menu_btns={}
+  local can_add_gene = (#gene_inventory>0)
   if (f_gene_slot.gene!=nil) then
     gsm_x = f_gene_slot.x-13
     gene_slot_menu_btns = {{},{},{},{}}
     add(gene_slot_menu_btns[1],make_ui_btn("move","move gene",true,gsm_x+4,gsm_y+4,10,5,false,false,0,0,{}))
     add(gene_slot_menu_btns[2],make_ui_btn("swap","swap gene",true,gsm_x+4,gsm_y+12,10,5,false,false,0,0,{}))
-    add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",true,gsm_x+4,gsm_y+20,10,5,false,false,0,0,{}))
+    add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",can_add_gene,gsm_x+4,gsm_y+20,10,5,false,false,0,0,{}))
     add(gene_slot_menu_btns[4],make_ui_btn("discard","discard gene",true,gsm_x+4,gsm_y+28,10,5,false,false,0,0,{}))
     gsm_w = 35
     gsm_h = 37
   else
     gsm_x = f_gene_slot.x-5
     gene_slot_menu_btns = {{}}
-    local can_add_gene = (#gene_inventory>0)
     add(gene_slot_menu_btns[1],make_ui_btn("add","add gene",can_add_gene,gsm_x+4,gsm_y+4,10,5,false,false,0,0,{}))
     gsm_w = 19
     gsm_h = 13
@@ -564,7 +559,8 @@ function gene_slot_menu_update()
     if (f_btn!=nil) then
       --if (f_btn.btype=="add gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,assigns_sel_gene,"text")
       if (f_btn.btype=="add gene") assign_gene_state()
-      if (f_btn.btype=="move gene") move_gene_state()
+      if (f_btn.btype=="move gene") move_gene_state(false)
+      if (f_btn.btype=="swap gene") move_gene_state(true)
       if (f_btn.btype=="discard gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,delete_gene,"discard this gene?")
       if (f_btn.btype=="replace gene") assign_gene_state()
     end
@@ -644,40 +640,73 @@ function assign_gene_draw()
   draw_cursor()
 end
 
-function move_gene_state()
+function move_gene_state(swap_gene)
+  swap_gene_state = swap_gene
   sel_gene = f_gene_slot.gene
   sel_gene_prev_slot = f_gene_slot
-  --sel_slot_row = f_row
-  --sel_slot_col = 
+  f_row = evo_f_row-1
+  f_col = evo_f_col
+
+  delete_gene()
+
   genes_btn_matrix = copy_table(evo_btn_matrix)
   deli(genes_btn_matrix,6)
   deli(genes_btn_matrix,1)
 
-  cursor_mode = "move"
+  if (swap_gene_state) then cursor_mode="swap" else cursor_mode = "move" end
 
   _update = move_gene_update
   _draw = move_gene_draw
 end
 
 function move_gene_update()
+  cycle_ui_btns(genes_btn_matrix)
 
-  f_row = mid(3,f_row,4)
-  cycle_ui_btns(evo_btn_matrix)
- 
+  if (f_btn.btype=="gene slot") f_gene_slot = f_btn
+  local new_gene_slot = f_gene_slot
 
-  if (btnp(❎)) then --confirm, assigns the selected gene in the selected slot
-    assigns_sel_gene()
+  if (f_btn!=nil) then
+    cursor_x = f_btn.x + f_btn.w-4
+    cursor_y = f_btn.y + f_btn.h-4
+  end
+
+  if (btnp(❎)) then --confirm, assigns the selected gene in the new selected slot
+    --if in swap gene mode, take the gene in the new slot and assign it to the old slot
+    if (swap_gene_state and f_gene_slot.gene != nil) then
+      local c_sel_gene = sel_gene --cache current selected gene
+      sel_gene = f_gene_slot.gene --set selected gene as old gene in new slot
+      f_gene_slot = sel_gene_prev_slot --set selected slot as old slot
+      assigns_sel_gene()
+
+      sel_gene = c_sel_gene
+      f_gene_slot = new_gene_slot
+      assigns_sel_gene()
+    else
+      assigns_sel_gene()
+    end
+
+    evo_f_row = f_row+1
+    evo_f_col = f_col
     return_evo_screen()
   end
-  if (btnp(🅾️)) then --cancel, return to evolution screen
+  if (btnp(🅾️)) then --cancel, returns selected gene to the current slot, return to evolution screen
+    f_gene_slot = sel_gene_prev_slot
+    assigns_sel_gene()
     return_evo_screen()
   end
 end
 
 function move_gene_draw()
   evolution_draw()
-  print(f_row,5,20)
-  print(f_col,5,26)
+  --draw gene slots
+  draw_ui_btns(genes_btn_matrix,f_btn)
+  for gen_slot in all(gene_slots) do
+    if (gen_slot.gene!=nil) draw_gene(gen_slot.gene,gen_slot.x+1,gen_slot.y+1)
+  end
+
+  --draw selected gene under cursor
+  draw_gene(sel_gene,f_gene_slot.x+1,f_gene_slot.y+1)
+  draw_cursor()
 end
 
 -->8
