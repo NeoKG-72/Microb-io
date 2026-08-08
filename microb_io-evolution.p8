@@ -5,20 +5,6 @@ __lua__
 --by neo_kg
 --title and evolution cart
 
---[[
-example of cycling between buttons
-
-up and down: change row
-left and right: change column
-when changing row, use map range to get the closest button to the last selected button
-
-for row in matrix
-	for column in row
-		
-	end
-end
-]]
-
 function _init()
 	poke(0x5f2e,1) --needed to be able to use custom palettes
  cartdata("microb_io") --cartdata id to store saved data
@@ -357,6 +343,7 @@ function make_chromossome(x,y,gene_indexes,mutation_slot)
 	return n_chromo
 end
 
+--directly assigns gene by gene index and slot index
 function assign_gene(gene_index,gene_id)
 	local gene = build_gene(gene_id)
   plyr.genes[gene_index] = gene
@@ -378,6 +365,7 @@ function assigns_sel_gene()
 	evaluate_chromos(gene_slots[gene_index])
 end
 
+--deletes the gene in the currently selected slot
 function delete_gene()
 	local gene_index = f_gene_slot.gene_index
 	f_gene_slot.gene_id=nil
@@ -387,6 +375,7 @@ function delete_gene()
 	evaluate_chromos(f_gene_slot)
 end
 
+--buys a gene for the inventory in exchange for nucleos
 function buy_gene(gene)
 	nucleos = max(0,nucleos-gene.cost)
 	add(gene_inventory,gene)
@@ -512,10 +501,8 @@ function set_org_stats()
 	plyr.stat_mods=stat_mods
 end
 
-function test()
-  assign_gene(7,2)
-end
-
+-->8
+--gene slot options menu
 function gene_slot_menu_open(f_gene_slot)
   x_pressed,o_pressed = false,false
   f_row,f_col = 1,1
@@ -577,6 +564,8 @@ function gene_slot_menu_draw()
  draw_ui_btns(gene_slot_menu_btns,f_btn)
 end
 
+-->8
+--assigning gene state
 function assign_gene_state()
   available_genes = remove_duplicates(gene_inventory) --get unique genes available in inventory
 
@@ -640,6 +629,8 @@ function assign_gene_draw()
   draw_cursor()
 end
 
+-->8
+--moving gene state
 function move_gene_state(swap_gene)
   swap_gene_state = swap_gene
   sel_gene = f_gene_slot.gene
@@ -831,6 +822,22 @@ function confirm_menu_draw()
  draw_ui_btns(conf_menu_btns,f_btn)
 
  print(cfm_txt,28,107,5)
+end
+
+-- warning popup
+-- -on button press: just close and return to previous screen
+-- -show warning icon
+-- -show warning text
+-- -auto size popup to text
+
+function warning_popup_open(text,warning_type)
+end
+
+function warning_popup_update()
+end
+
+function warning_popup_draw()
+
 end
 
 function return_prev_btn_state()
