@@ -254,7 +254,7 @@ function game_draw()
  print("orgs: "..#level_orgs,2,30,8)
  print("matter: "..#level_matter,2,36,8)
 
- if (evolve_ready and evolve_time<=0) evolve_draw()
+ --if (evolve_ready and evolve_time<=0) evolve_draw()
  --evolve_draw()
 
  if (porg.dead) death_draw()
@@ -304,6 +304,7 @@ end
 
 flipflop = false
 function evolve_draw()
+ game_draw()
  --draw evolution transition
 
  fade_i=mid(0,fade_i+1,16)
@@ -707,7 +708,7 @@ function level_up()
  
  porg.flash_f_cdwn=0
  explosion(level_fx_top,porg.cx,porg.cy,porg.r-3,false,1,{10,11,8,12},8,20)
- add_fx(level_fx_top,porg.cx-20,porg.cy-15,30,0,-.2,0,false,false,0,false,false,{},"ᶜ3★level up!★⁶gᶜb⁶y3★level up!★⁶gᶜ7⁶y1★level up!★")
+ spawn_txt_fx(porg.cx-20,porg.cy-15,"ᶜ3★level up!★⁶gᶜb⁶y3★level up!★⁶gᶜ7⁶y1★level up!★")
 
  if (not evolve_ready) then
   if (porg.level%10==0) then --every ten levels
@@ -1091,7 +1092,8 @@ function evolve()
  sfx(-1) --stop sounds on all channels
  sfx(33) --play evolution music
  save_game()
- _update = evolve_update()
+ _update = evolve_update
+ _draw = evolve_draw
 end
 
 -->8
@@ -1170,7 +1172,7 @@ function get_pickup(pickup)
   upd_lvlup_goal()
   sfx(23) --health pickup sfx
   explosion(level_fx_top,pickup.x,pickup.y,2,false,0,pickup.c_table,6,22)
-  add_sprfx(level_fx_top,pickup.x-10,pickup.y-7,read_args("30,0,-.2,0,68,15,26,5,1"))
+  spawn_txt_fx(pickup.x-10,pickup.y-7,"ᶜ3+health⁶gᶜb⁶y3+health⁶gᶜa⁶y1+health") --health pickup text effect
  --nucleos pickup
  elseif (pickup.ptype==2) then
   local ngain
@@ -1181,7 +1183,7 @@ function get_pickup(pickup)
   upd_lvlup_goal()
   sfx(27) --nucleo pickup sfx
   explosion(level_fx_top,pickup.x,pickup.y,2,false,0,pickup.c_table,8,22)
-  add_sprfx(level_fx_top,pickup.x-12,pickup.y-7,read_args("30,0,-.2,0,68,20,31,5,1"))
+  spawn_txt_fx(pickup.x-12,pickup.y-7,"ᶜ8+nucleos⁶gᶜa⁶y3+nucleos⁶gᶜc⁶y2+nucleos") --nucleo pickup text effect
  end
 
  del(level_pickups,pickup)
@@ -1243,6 +1245,7 @@ function draw_hud()
  
   --currently selected active mutation
   draw_mutation_crystal(e_act_mut,106,106+hud_btm,true)
+  hud_sspr("93,8,5,6,108,109",1)
   
   --remaining active mutations
   local rem_act_muts=n_act_muts-1
@@ -1275,7 +1278,6 @@ function draw_hud()
  --nucleos number
  print_outl(pad_number(plyr.c_nucleos,4,false),7,5,true,80,9+hud_top)
 
- --print("score: "..plyr.score_lo,27,18,8)
  --currently equipped mutation
  if (used_mut_textc<45) then
   local rx = 97-(#used_mut_text*4)
@@ -1437,6 +1439,10 @@ function add_sprfx(fx_table,x,y,die,dx,dy,grav,sx,sy,sw,sh,outl_col)
   outl_col=outl_col
  }
  add(fx_table,fx)
+end
+
+function spawn_txt_fx(x,y,txt)
+ add_fx(level_fx_top,x,y,30,0,-.2,0,false,false,0,false,false,{},txt)
 end
 
 --update fx particles
