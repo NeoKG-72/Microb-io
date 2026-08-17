@@ -583,7 +583,7 @@ end
 function action_input()
  if(time()>2) then
   if (btnp(❎)) then
-   --level_up()
+   level_up()
    x_pressed=true
    cycle_ability()
   else
@@ -707,7 +707,7 @@ function level_up()
  
  porg.flash_f_cdwn=0
  explosion(level_fx_top,porg.cx,porg.cy,porg.r-3,false,1,{10,11,8,12},8,20)
- add_sprfx(level_fx_top,porg.cx-18,porg.cy-15,read_args("30,0,-.2,0,68,25,39,5,1"))
+ add_fx(level_fx_top,porg.cx-20,porg.cy-15,30,0,-.2,0,false,false,0,false,false,{},"ᶜ3★level up!★⁶gᶜb⁶y3★level up!★⁶gᶜ7⁶y1★level up!★")
 
  if (not evolve_ready) then
   if (porg.level%10==0) then --every ten levels
@@ -1401,7 +1401,7 @@ function fade(fi)
 end
 
 --create fx particle (dot/circle)
-function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,oval,fill,c_table)
+function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,oval,fill,c_table,txt)
 	local fx={
 		x=x,y=y,
 		t=0,die=die,
@@ -1410,7 +1410,7 @@ function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,oval,fill,c_table)
   grow=grow,
 		shrink=shrink,
   sprit=false,
-  txt=false,
+  txt=txt or nil,
   oval=oval,
 		r=r or 1,
   --fill=fill, --wether it is a filled circle or a hollow one
@@ -1447,7 +1447,7 @@ function upd_fx(fx_table)
 		fx.t+=1
 		if (fx.t>fx.die or (not is_fxinscreen(fx))) then del(fx_table,fx) end
 		
-  if (not fx.sprit) then --if fx is dot/circle, set color
+  if (not fx.sprit and fx.txt==nil) then --if fx is dot/circle, set color
  		if fx.t/fx.die < 1/#fx.c_table then
  			fx.c=fx.c_table[1]
  		elseif fx.t/fx.die < 2/#fx.c_table then
@@ -1480,6 +1480,8 @@ function draw_fx(fx_table)
    if (fx.outl_col != nil) then outl_spr(fx.sx,fx.sy,fx.sw,fx.sh,fx.outl_col,fx.x,fx.y,false) end
    sspr(fx.sx,fx.sy,fx.sw,fx.sh,fx.x,fx.y)
   
+  elseif (fx.txt!=nil) then --if particle is text
+    print(fx.txt,fx.x,fx.y)
   else --if particle is dot/circle
  		--draw pixel for size 1, draw
  		--circle for larger
