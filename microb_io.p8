@@ -887,16 +887,15 @@ function draw_orgs()
    --center core sprite
    sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
 
+   --player org ability states
    if (org.player) then
     if (porg.states.cloak) then
      ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
      fillp(▒)
      oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
-     fillp()
     elseif (porg.states.intangible) then
      fillp(▒)
      ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
-     fillp()
     end
     if (porg.states.pressure) then
      fillp(0xc804+0b.1)
@@ -905,8 +904,8 @@ function draw_orgs()
       --local o=30
       oval(org.cx-o,org.cy-o,org.cx+o,org.cy+o,org.gfx.c_table[1])
      end
-     fillp()
     end
+    fillp()
    end
 
    if (not org.player) then
