@@ -1,26 +1,52 @@
-intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#
-cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#
-pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#
-dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#
-spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#
-dash escape|true| |0|0|5|0|115|59|116|40|12,1|30|31|1#
-propulsion|true| |-1|2|20|7|115|59|116|40|12,1|30|31|4#
-spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#
-hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#
-enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#
-cytotoxic membrane|false| |0|0|0|0|115|59|116|40|8,2
+intangible|true| ||0|0|20|10|89|46|86|40|1,5|30|31|4#
+cloak|true| ||0|0|20|10|102|46|104|40|1,5|30|31|4#
+pressure|true| ||0|0|20|10|115|72|110|40|10,9|30|31|4#
+dash attack|true| ||0|0|5|0|115|46|122|40|8,2|30|31|2#
+spore burst|true| ||0|0|10|0|102|59|98|40|8,2|30|31|3#
+dash escape|true| ||0|0|5|0|115|59|116|40|12,1|30|31|1#
+propulsion|true| ||-1|2|20|7|115|59|116|40|12,1|30|31|4#
+spikes|true| ||-1|2|20|7|115|59|116|40|13,1|30|31|4#
+membrane lock|true| ||-1|2|20|7|115|59|116|40|13,1|30|31|4#
+enhanced metabolism|false| ||0|0|0|0|102|59|98|40|8,2|||#
+cytotoxic membrane|false| ||0|0|0|0|115|59|116|40|8,2|||#
+fast flagella|false|genetiers|specialization|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#
+hardened membrane|false|genetiers|specialization|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#
+phenotypic amplification|false|genetiers|specialization|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#
+enhanced cellular reconstruction|false|genetiers|specialization|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#
+increased biomass density|false|genetiers|specialization|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#
+sporulation|false|genetiers|specialization|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#
+enhanced chemotaxis|false|genetiers|specialization|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|
 
-{mutation, {A,B,C,D}}
-
+name,active,gene-tiers,gene-specialization,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table,sfx1,sfx2,func
 
 name,stat increase,num increase,stat decreased,num decrease,cost,min game level,c_table
 
-a|3|0.05|4|0.03|5|2|10,9# b|4|0.05|1|0.03|7|2|12,1# c|2|0.05|3|0.03|10|2|8,2# d|1|0.05|2|0.03|15|2|11,3#
+a|3|0.05|4|0.03|5|2|10,9,0#
+b|4|0.05|1|0.03|7|2|12,1,7#
+c|2|0.05|3|0.03|10|2|8,2,7#
+d|1|0.05|2|0.03|15|2|11,3,7
 e|
 f|
 g|
 h|
-
+i|
+j|
+k|
+l|
+m|
+n|
+o|
+p|
+q|
+r|
+s|
+t|
+u|
+v|
+w|
+x|
+y|
+z|
 
 [1] MAX HEALTH
 [2] ATTACK
@@ -33,7 +59,7 @@ h|
 CRYSTAL COLORS:
 -PINK
 -DARK BLUE
--DROWN
+-BROWN
 -CREAM
 -GREY (use middle tone and dark blue shadow)?
 -DARK GREEN

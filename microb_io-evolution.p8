@@ -1,9 +1,8 @@
 pico-8 cartridge // http://www.pico-8.com
 version 43
 __lua__
---microb-io
+--microb-io (title and evolution)
 --by neo_kg
---title and evolution cart
 
 function _init()
 	poke(0x5f2e,1) --needed to be able to use custom palettes
