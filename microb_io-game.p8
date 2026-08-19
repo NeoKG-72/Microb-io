@@ -82,7 +82,8 @@ function _init()
 
  evolve_ready = false
  evolve_time = 0
- time_t_evolve = 65
+ -- time_t_evolve = 65
+ time_t_evolve = 5
 
  level_orgs={}
  level_matter={}
@@ -296,8 +297,21 @@ end
 -->8
 --evolve transition state
 
+--called when player survived untill evolution timer
+--ran out, saves the game, starts the transition
+function evolve()
+ sfx(-1) --stop sounds on all channels
+ sfx(33) --play evolution music
+ save_game()
+ _update = evolve_update
+ _draw = evolve_draw
+ evolve_time = 90
+end
+
 function evolve_update()
  --draw evolution transition
+ evolve_time-=1
+ if (evolve_time<=0) then load("microb_io-evolution") end
  --if (time())
  --load evolution cart
 end
@@ -1084,16 +1098,6 @@ function hit_sphere(org,ocx,ocy,r,dmg,pushes,hurts,force,fx)
   end
  end
  if (fx) explosion(level_fx_btm,ocx,ocy,20,false,1,org.gfx.c_table,1,7)
-end
-
---called when player survived untill evolution timer
---ran out, saves the game, starts the transition
-function evolve()
- sfx(-1) --stop sounds on all channels
- sfx(33) --play evolution music
- save_game()
- _update = evolve_update
- _draw = evolve_draw
 end
 
 -->8
