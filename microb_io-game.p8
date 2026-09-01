@@ -1418,7 +1418,6 @@ function add_fx(fx_table,x,y,die,dx,dy,grav,grow,shrink,r,oval,fill,c_table,txt)
   txt=txt or nil,
   oval=oval,
 		r=r or 1,
-  --fill=fill, --wether it is a filled circle or a hollow one
   fill=fill, --0: filled, 1: checkered, 2: hollow
 		c=0,
 		c_table=c_table
@@ -1623,8 +1622,8 @@ function reset_pal()
 	pal(custom_pal,1)
 end
 
+--recolor org sprites to org's given colour
 function set_org_pal(org)
- --recolor sprites
  pal(14,org.gfx.c_table[1])
  pal(8,org.gfx.c_table[2])
  pal(2,org.gfx.c_table[3])
@@ -1634,8 +1633,7 @@ end
 --get corresponding color table from color number
 function get_clr_tbl(col)
  local c_tables_src="14,8,2,5/12,13,1,5/10,9,4,2/11,3,1,5"
- local c_tables=split(c_tables_src,"/")
- return split(c_tables[col])
+ return ssplit(c_tables_src,"/",",")
 end
 
 --sets org's sprite list from size level
