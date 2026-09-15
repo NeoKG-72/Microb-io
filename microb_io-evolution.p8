@@ -388,48 +388,55 @@ function evaluate_chromos(gene_slot)
 end
 
 --evaluate if the chromossome can unlock a mutation, compares the genes attached to the chromossome
---to all combinations that unlock mutations
+--to the requirements of all mutations
 function evaluate_chromo(chromossome)
-  chromossome.genes_l={}
-  local test_mutation = {
-    {5,{"a","b","c","d"}},
-    {1,{"a","a","b","b"}},
-    {2,{"d","d","a","c"}},
-    {7,{"a","c","b","b"}}
-  }
-  local unlock_mut = false
-  local unlocked_mut = nil
+  local tiers={0,0,0,0,0}
+  local specs={0,0,0,0,0,0,0}
+  local unlocked_mut
 
-  --get names of genes in the attached slots
-  for gene_slot in all(chromossome.gene_slots) do
-    if (gene_slot.gene!=nil) add(chromossome.genes_l,gene_slot.gene.name)
+  --count tiers and specializations
+  for slot in all(chromossome.gene_slots) do
+    local g=slot.gene
+    if g then
+      tiers[g.tier]+=1 --add to the gene tier counters
+      specs[g.stat_increased]+=1 --add to the gene specialization counters
+    end
   end
 
-  --if chromossome does not have all 4 gene slots filled then it cannot have a mutation
-  if (#chromossome.genes_l<4) then
-    unlock_mut = false
-  else
-    local eval_genes_l = copy_table(chromossome.genes_l)
-    for eval_mut in all(test_mutation) do --cycle through all possible mutations
-      eval_genes_l = copy_table(chromossome.genes_l)
-      unlock_mut = false
-      for req_gene in all(eval_mut[2]) do --cycle through the mutation's required genes
-        if (has(eval_genes_l,req_gene)) del(eval_genes_l,req_gene) --if chromossome has one of the genes required by the mutation, remove it from the list
+  --check every mutation for possible matches
+  for i=1,#mutation_data do
+    local eval_mut=mutation_data[i]
+    local req_spec=eval_mut.spec --required specializations
+    local ok
+
+    --specialization requirement
+    if #req_spec==1 then --single specialization
+      ok=specs[req_spec[1]]>=3
+    else --double specialization
+      ok=specs[req_spec[1]]==2 and specs[req_spec[2]]==2
+    end
+
+    --tier requirement
+    if ok then
+      local req_t=eval_mut.gene_tiers --required tiers
+      for t=1,5 do --check if counted gene tiers matches the requirement for the evalued mutation
+        if tiers[t]!=req_t[t] then
+          ok=false
+          break
+        end
       end
-      if (#eval_genes_l==0) then --if no genes left in the chromossome's list, mutation is unlocked
-        unlock_mut = true
-        unlocked_mut = eval_mut[1]
+
+      if ok then
+        unlocked_mut = eval_mut
         break
       end
     end
   end
 
-  if (unlock_mut) then 
-  	assign_mutation(chromossome.mutation_slot.mut_index,unlocked_mut)
-    --if did not have mutation before, play unlocking effect
+  if (unlocked_mut != nil) then
+    assign_mutation(chromossome.mutation_slot.mut_index,unlocked_mut)
   else
-  	delete_mutation(chromossome.mutation_slot)
-    --if did have mutation before, play deleting effect
+    delete_mutation(chromossome.mutation_slot)
   end
 end
 
@@ -454,7 +461,7 @@ end
 --if org is npc, ignore genes and mutations
 function set_org_stats()
 	--set base stats first
-	local stats={}
+  local stats={}
 
 	--base stats
 	local upd_stats={}
@@ -468,6 +475,8 @@ function set_org_stats()
 	--[3] defense
 	--[4] max speed
 	--[5] regeneration
+  --[6] ability strength
+  --[7] ability speed
 	upd_stats[1]=flr(10+(plyr.level*0.75)) --max health
 	upd_stats[2]=flr(1.7+plyr.level/3) --attack
 	upd_stats[3]=flr(0.8+plyr.level/3) --defense

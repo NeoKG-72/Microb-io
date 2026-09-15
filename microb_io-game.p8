@@ -760,55 +760,57 @@ end
 --call every time org stats need to be recalculated
 --leveling up, getting new genes or mutations
 function set_org_stats(org)
- --set base stats first
- local stats={}
+  --set base stats first
+  local stats={}
 
- --base stats
- local upd_stats={}
+  --base stats
+  local upd_stats={}
 
- --stat modifiers
- local stat_mods={1,1,1,1,1}
+  --stat modifiers
+  local stat_mods={1,1,1,1,1}
 
- --stats in this scope are referenced from index
- --[1] max health
- --[2] attack
- --[3] defense
- --[4] max speed
- --[5] regeneration
- upd_stats[1]=flr(10+(org.level*0.75)) --max health
- upd_stats[2]=flr(1.7+org.level/3) --attack
- upd_stats[3]=flr(0.8+org.level/3) --defense
- upd_stats[4]=min(6,1+(org.level/10)*0.5) --max speed
- upd_stats[5]=(org.level/5)*0.2 --regeneration
+  --stats in this scope are referenced from index
+  --[1] max health
+  --[2] attack
+  --[3] defense
+  --[4] max speed
+  --[5] regeneration
+  --[6] ability strength
+  --[7] ability speed
+  upd_stats[1]=flr(10+(org.level*0.75)) --max health
+  upd_stats[2]=flr(1.7+org.level/3) --attack
+  upd_stats[3]=flr(0.8+org.level/3) --defense
+  upd_stats[4]=min(6,1+(org.level/10)*0.5) --max speed
+  upd_stats[5]=(org.level/5)*0.2 --regeneration
  
- if (org.player) then
-  --stat modifications from passive mutations
-  for mutation in all(plyr.pas_muts) do
-   if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
+  if (org.player) then
+    --stat modifications from passive mutations
+    for mutation in all(plyr.pas_muts) do
+      if (mutation.stat_bonus>0) stat_mods[mutation.stat_bonus]+=mutation.stat_bonus_v
+    end
+    --stat modification from genes
+    for i=1,16 do
+      local gene = plyr.genes[i]
+      if (gene != nil) then
+        stat_mods[gene.stat_increased]+=gene.num_increase
+        stat_mods[gene.stat_decreased]-=gene.num_decrease
+      end
+    end
+    for i=1,#upd_stats do --apply modifications on base stats
+      upd_stats[i]*=(stat_mods[i])
+    end
   end
-  --stat modification from genes
-  for i=1,16 do
-   local gene = plyr.genes[i]
-   if (gene != nil) then
-    stat_mods[gene.stat_increased]+=gene.num_increase
-    stat_mods[gene.stat_decreased]-=gene.num_decrease
-   end
-  end
-  for i=1,#upd_stats do --apply modifications on base stats
-   upd_stats[i]*=(stat_mods[i])
-  end
- end
 
- stats.max_health=upd_stats[1]
- stats.atk=upd_stats[2]
- stats.def=upd_stats[3]
- stats.max_speed=upd_stats[4]
- stats.reg=upd_stats[5]
- stats.acc=0.3
- org.stats=stats
- plyr.c_stats = stats
- plyr.n_stats = stats
- plyr.stat_mods=stat_mods
+  stats.max_health=upd_stats[1]
+  stats.atk=upd_stats[2]
+  stats.def=upd_stats[3]
+  stats.max_speed=upd_stats[4]
+  stats.reg=upd_stats[5]
+  stats.acc=0.3
+  org.stats=stats
+  plyr.c_stats = stats
+  plyr.n_stats = stats
+  plyr.stat_mods=stat_mods
 end
 
 --org: org that is hitting
@@ -876,73 +878,73 @@ end
 function draw_orgs()
 	for org in all(level_orgs) do
 		if ((not org.dead) and is_inscreen(org)) then
-   --recolor sprites
-   set_org_pal(org)
+      --recolor sprites
+      set_org_pal(org)
 
-   local stats=org.stats
-   orgw=org.anim.sw
-   orgh=org.anim.sh
+      local stats=org.stats
+      orgw=org.anim.sw
+      orgh=org.anim.sh
 
-   --flash red when damaged, flash white when leveling up
-   --set outline and damage color
-   if (org.dmg_f_cdwn<dmg_f_cdwn) then
-    --zero palette to damage color
-    for c=1,15 do pal(c,8) end
-   elseif (org.flash_f_cdwn<dmg_f_cdwn) then
-    --zero palette to flash color
-    for c=1,15 do pal(c,7) end
-   else
-    outl_spr(org.anim.sx,org.anim.sy,orgw,orgh,5,org.x,org.y,org.anim.flpd)
-    set_org_pal(org)
-   end
+      --flash red when damaged, flash white when leveling up
+      --set outline and damage color
+      if (org.dmg_f_cdwn<dmg_f_cdwn) then
+        --zero palette to damage color
+        for c=1,15 do pal(c,8) end
+      elseif (org.flash_f_cdwn<dmg_f_cdwn) then
+        --zero palette to flash color
+        for c=1,15 do pal(c,7) end
+      else
+        outl_spr(org.anim.sx,org.anim.sy,orgw,orgh,5,org.x,org.y,org.anim.flpd)
+        set_org_pal(org)
+      end
 
-   --flipabble body sprite
-   sspr(org.anim.sx,org.anim.sy,orgw,orgh,org.x,org.y,org.anim.sw,org.anim.sh,org.anim.flpd)
-   --center core sprite
-   sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
+      --flipabble body sprite
+      sspr(org.anim.sx,org.anim.sy,orgw,orgh,org.x,org.y,org.anim.sw,org.anim.sh,org.anim.flpd)
+      --center core sprite
+      sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
 
-   --player org ability states
-   if (org.player) then
-    if (porg.states.cloak) then
-     ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
-     fillp(▒)
-     oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
-    elseif (porg.states.intangible) then
-     fillp(▒)
-     ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
+      --player org ability states
+      if (org.player) then
+        if (porg.states.cloak) then --cloak effect
+          ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
+          fillp(▒)
+          oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
+        elseif (porg.states.intangible) then --intangible effect
+          fillp(▒)
+          ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
+        end
+        if (porg.states.pressure) then --pressure effect
+          fillp(0xc804+0b.1)
+          --does not scale with size! fix later!
+          for i=1,3 do
+            local o=25+(5*(i-1))
+            oval(org.cx-o,org.cy-o,org.cx+o,org.cy+o,org.gfx.c_table[1])
+          end
+        end
+        fillp()
+      end
+
+      if (not org.player) then
+        --health bar on ai orgs
+        if (org.dmg_cdwn<dmg_cdwn) then
+          reset_pal()
+          local bc
+          if ((org.health/stats.max_health)<=0.2) then --low health,red
+            bc=8
+          elseif ((org.health/stats.max_health)<=0.5) then --mid health,yellow
+            bc=10
+          else --high health, green
+            bc=11
+          end
+          local bx=(org.x+(org.r))-6
+          local by=(org.y-2)
+          local pc=map_range(org.health,0,stats.max_health,0,12,true)
+          rectfill(bx,by,bx+12,by,0)
+          rectfill(bx,by,bx+pc,by,bc)
+        end
+      end
     end
-    if (porg.states.pressure) then
-     fillp(0xc804+0b.1)
-     for i=1,3 do
-      local o=25+(5*(i-1))
-      --local o=30
-      oval(org.cx-o,org.cy-o,org.cx+o,org.cy+o,org.gfx.c_table[1])
-     end
-    end
-    fillp()
-   end
-
-   if (not org.player) then
-    --health bar on ai orgs
-    if (org.dmg_cdwn<dmg_cdwn) then
-     reset_pal()
-     local bc
-     if ((org.health/stats.max_health)<=0.2) then --low health,red
-      bc=8
-     elseif ((org.health/stats.max_health)<=0.5) then --mid health,yellow
-      bc=10
-     else --high health, green
-      bc=11
-     end
-     local bx=(org.x+(org.r))-6
-     local by=(org.y-2)
-     local pc=map_range(org.health,0,stats.max_health,0,12,true)
-     rectfill(bx,by,bx+12,by,0)
-     rectfill(bx,by,bx+pc,by,bc)
-    end
-   end
-  end
-  reset_pal()
+    reset_pal()
 	end
 end
 
@@ -1633,7 +1635,7 @@ end
 --get corresponding color table from color number
 function get_clr_tbl(col)
  local c_tables_src="14,8,2,5/12,13,1,5/10,9,4,2/11,3,1,5"
- return ssplit(c_tables_src,"/",",")
+ return ssplit(c_tables_src,"/",",")[col]
 end
 
 --sets org's sprite list from size level
