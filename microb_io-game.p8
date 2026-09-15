@@ -36,6 +36,7 @@ function _init()
 
  dmg_f_cdwn=5
  dmg_cdwn=45
+ deaggro_cdwn=750 --neutral orgs calm down after 25 seconds without combat
  bnc_cdwn=15
  fade_i=0
 
@@ -438,6 +439,20 @@ function update_orgs()
   if (not uorg.dead) then
    uorg.bnc_cdwn = min(bnc_cdwn,uorg.bnc_cdwn+1)
    uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
+   if uorg.ai.aggro_cdwn then --neutral->agressive cooldown
+    uorg.ai.aggro_cdwn-=1
+    if uorg.ai.aggro_cdwn<=0 then --after cooldown, neutral org retaliates
+     uorg.ai.chaser=true
+     uorg.ai.aggro_cdwn=nil
+     uorg.ai.deaggro_cdwn=deaggro_cdwn
+    end
+   elseif uorg.ai.ai_type==2 and uorg.ai.chaser and uorg.ai.deaggro_cdwn then
+    uorg.ai.deaggro_cdwn-=1
+    if uorg.ai.deaggro_cdwn<=0 then
+     uorg.ai.chaser=false
+     uorg.ai.deaggro_cdwn=nil
+    end
+   end
    uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
    upd_anim(uorg.anim)
    uorg.cx,uorg.cy = get_org_center(uorg)
@@ -828,13 +843,24 @@ function hit_org(org,oorg,bypass,dmg)
    oorg.dmg_cdwn=0
    oorg.dmg_f_cdwn=0
    sfx(11) --damage
+   if (ldmg>0 and oorg.player and org.ai.ai_type==2 and org.ai.chaser) then
+    org.ai.deaggro_cdwn=deaggro_cdwn --dealing damage keeps neutrals in combat
+   end
    if (oorg.health<=0) org_death(oorg)
   else
    bump(org)
   end
   --provocation
-  if (not oorg.player and (oorg.ai.ai_type==2 or oorg.ai.ai_type==3) and sees_porg(org)) oorg.ai.chaser=true
- else
+  if (not oorg.player and (oorg.ai.ai_type==2 or oorg.ai.ai_type==3) and sees_porg(org)) then
+   if (oorg.ai.ai_type==2) oorg.ai.deaggro_cdwn=deaggro_cdwn
+   if oorg.ai.ai_type==2 and not oorg.ai.chaser then
+    --delay first retaliation; further hits do not restart the timer
+    oorg.ai.aggro_cdwn=oorg.ai.aggro_cdwn or dmg_cdwn
+   else
+    oorg.ai.chaser=true
+   end
+  end
+  else
 		bump(org)
 	end
 end
