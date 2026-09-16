@@ -682,11 +682,17 @@ end
 
 --check collision between org and matter
 function check_coli_mat(org,matter)
- if (org==porg and porg.states.intangible) then
+ if (org==porg and porg.states.intangible) return false
+ if (not cir_cir_colis(org.x+org.r,org.y+org.r,flr((org.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size,20)) return false
+ --edible matter sizes: org 1 -> 2, org 2-3 -> 3, org 4+ -> 4
+ local max_matter_size=2
+ if (org.sz_lvl>=2) max_matter_size=3
+ if (org.sz_lvl>=4) max_matter_size=4
+ if (matter.size>max_matter_size) then
+  bump(org,34) --oversized matter: short refusal buzz
   return false
- else
-  return (cir_cir_colis(org.x+org.r,org.y+org.r,flr((org.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size,20))
- end 
+ end
+ return true
 end
 
 --check collision between player org and pickup
@@ -975,9 +981,9 @@ function draw_orgs()
 end
 
 --when collision occurs but nothing can happen
-function bump(org)
+function bump(org,sound)
 	if (org.bnc_cdwn>=bnc_cdwn and is_inscreen(org)) then
-		sfx(12) --bumping sound
+		sfx(sound or 12) --bumping sound, or a specific collision sound
 		org.bnc_cdwn=0
 	end
 end
@@ -2242,6 +2248,7 @@ a90e000003335073050f3350c305033351130503335113050f3350e305043351a3050f335173050f
 1802000003730077401074009740087401374002750027501c75003750137500b75018750237501f75024750277503175025750227501e750257500f7500c7500975019750077501075006740047401073004720
 010500000352208502075320b5020f54211502155521450215552195521a55220552225522755225552255522555225552255522555225542255422554225532255121d5021a502225021b502215022150221502
 000a00002b050220501b05015050100500e050290502105017050110500e050260501d05014050120500f0501b05015050100500c050080500504005040050400304002030020300203002020020200201002010
+000300000c3500c3500b3500a34009340083300832008310000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 __music__
 01 52531455
 01 12531455
