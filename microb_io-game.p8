@@ -357,39 +357,41 @@ end
 
 --ai org setup
 function create_aiorg()
-	local spawnx=0
-	local spawny=0
-	
- --implement later to spawn anywhere within the map except inside the player's view
- spawnx=rndb_f(up_crnr+1,lo_crnr-7)
- spawny=rndb_f(up_crnr+1,lo_crnr-7)
-	
-	local norg = make_org(spawnx,spawny,1,false)
-	
+ local norg
+
  ai_dist={
   {0,0}, --0: no ai
   {1,2}, --1: passive
   {2,5}, --2: neutral
   {3,3}  --3: agressive
  }
- norg.ai.ai_type = get_weighted_val(ai_dist)
 
- if (norg.ai.ai_type==1) then
-  --passive ai
-  set_ai_params(norg,1,false,rchance(.7),2,rndb_f(1,7))
- elseif (norg.ai.ai_type==3) then
-  --agressive ai
-  set_ai_params(norg,3,true,rchance(.3),3,rndb_f(1,7))
- elseif (norg.ai.ai_type==2) then
-  --neutral ai
-  set_ai_params(norg,2,false,rchance(0.5),4,rndb_f(1,9))
- end
- norg.matter=norg.level*rndb_f(3,5)
+  --only spawns new org when outside camera view
+  repeat
+    local spawnx=rndb_f(up_crnr+1,lo_crnr-7)
+    local spawny=rndb_f(up_crnr+1,lo_crnr-7)
+    norg=make_org(spawnx,spawny,1,false)
+    norg.ai.ai_type=get_weighted_val(ai_dist)
 
- set_org_anim_sprites(norg)
+    if (norg.ai.ai_type==1) then
+     --passive ai
+     set_ai_params(norg,1,false,rchance(.7),2,rndb_f(1,7))
+    elseif (norg.ai.ai_type==3) then
+     --agressive ai
+     set_ai_params(norg,3,true,rchance(.3),3,rndb_f(1,7))
+    elseif (norg.ai.ai_type==2) then
+     --neutral ai
+     set_ai_params(norg,2,false,rchance(0.5),4,rndb_f(1,9))
+    end
 
+    set_org_anim_sprites(norg)
+    norg.r=get_org_radius(norg)
+    norg.cx,norg.cy=get_org_center(norg)
+  until not is_inscreen(norg)
+
+  norg.matter=norg.level*rndb_f(3,5)
 	set_org_stats(norg)
- norg.health=norg.stats.max_health
+  norg.health=norg.stats.max_health
 
 	add(level_orgs,norg)
 end
