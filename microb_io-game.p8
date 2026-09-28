@@ -863,7 +863,7 @@ function hit_org(org,oorg,bypass,dmg)
    if (oorg.ai.ai_type==2) oorg.ai.deaggro_cdwn=deaggro_cdwn
    if oorg.ai.ai_type==2 and not oorg.ai.chaser then
     --delay first retaliation; further hits do not restart the timer
-    oorg.ai.aggro_cdwn=oorg.ai.aggro_cdwn or dmg_cdwn
+    oorg.ai.aggro_cdwn=oorg.ai.aggro_cdwn or 15
    else
     oorg.ai.chaser=true
    end
