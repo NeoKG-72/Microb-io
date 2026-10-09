@@ -8,7 +8,7 @@ function _init()
 	poke(0x5f2e,1) --needed to be able to use custom palettes
  cartdata("microb_io") --cartdata id to store saved data
 
- gene_data_src="a|3|0.05|4|0.03|5|2|10,9,0#b|4|0.05|1|0.03|7|2|12,1,7#c|2|0.05|3|0.03|10|2|8,2,7#d|1|0.05|2|0.03|15|2|11,3,7"
+ gene_data_src="a|1|3|0.05|4|0.03|5|2|10,9,0#b|1|4|0.05|1|0.03|7|2|12,1,7#c|1|2|0.05|3|0.03|10|2|8,2,7#d|1|1|0.05|2|0.03|15|2|11,3,7"
  gene_data=sssplit(gene_data_src,"#","|",",")
  mutation_data_src="intangible|true|2,0,0,2,0|4,7|0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true|1,1,0,2,0|3,7|0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true|1,1,1,1,0|1,3|0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true|2,2,0,0,0|2,4|0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true|2,1,1,0,0|2|0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true|4,0,0,0,0|4|0|0|5|0|115|59|116|40|12,1|30|31|1#propulsion|true|3,0,1,0,0|4|-1|2|20|7|115|59|116|40|12,1|30|31|4#spikes|true|1,3,0,0,0|2|-1|2|20|7|115|59|116|40|13,1|30|31|4#membrane lock|true|3,1,0,0,0|3|-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false|1,0,0,2,1|4,7|0|0|0|0|102|59|98|40|8,2|||#cytotoxic membrane|false|1,2,1,0,0|2|0|0|0|0|115|59|116|40|8,2|||#fast flagella|false|1,1,2,0,0|4|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#hardened membrane|false|2,0,2,0,0|3|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#phenotypic amplification|false|1,0,0,0,3|2,6|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#enhanced cellular reconstruction|false|1,0,2,1,0|5|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#increased biomass density|false|1,2,0,1,0|1|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#sporulation|false|1,0,1,2,0|1,5|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2|#enhanced chemotaxis|false|1,2,0,0,1|1,4|0|0|0|0|lsx|lsy|ssx|ssy|c_table|sfx1|sfx2"
  mutation_data=sssplit(mutation_data_src,"#","|",",")
@@ -265,10 +265,11 @@ function build_gene(gene_index)
 	return make_gene(gene_index,unpack(gene_data[gene_index]))
 end
 
-function make_gene(index,name,stat_increased,num_increase,stat_decreased,num_decrease,cost,min_game_level,c_table)
- ngene = {
+function make_gene(index,name,tier,stat_increased,num_increase,stat_decreased,num_decrease,cost,min_game_level,c_table)
+ local ngene = {
  	index=index,
   name=name,
+  tier=tier,
   stat_increased=stat_increased,
   num_increase=num_increase,
   stat_decreased=stat_decreased,
@@ -295,18 +296,21 @@ function build_mutation(mut_index)
 	return make_mutation(mut_index,unpack(mutation_data[mut_index]))
 end
 
-function make_mutation(index,name,active,genes,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table,sfx1,sfx2,func)
- nmutation = {
+function make_mutation(index,name,active,gene_tiers,spec,stat_bonus,stat_bonus_v,cooldown,duration,lsx,lsy,ssx,ssy,c_table,sfx1,sfx2,func)
+ --sssplit collapses single-value lists and leaves booleans as strings
+ if (type(spec)!="table") spec={spec}
+ local nmutation = {
  	index=index,
   name=name,
-  active=active, --boolean, if false, is passive
-  genes=genes, --genes required to equip
+  active=(active==true or active=="true"),
+  gene_tiers=gene_tiers, --exact counts required for each tier
+  spec=spec, --required specializations
   stat_bonus=stat_bonus, --stat increased if passive
   stat_bonus_v=stat_bonus_v, --value of stat increase if passive (in %)
   c_cooldown=cooldown,cooldown=cooldown,
   duration=duration,
-  lsx=lsx,lsy=lsy,ssx=ssx,ssy=ssy, --sprite coordinates, both big and small sprites
-  c_table=c_table, --color table
+  lsx=tonum(lsx),lsy=tonum(lsy),ssx=tonum(ssx),ssy=tonum(ssy),
+  c_table=type(c_table)=="table" and c_table or {8,2}, --unfinished art uses a plain crystal
   sfx1=sfx1,sfx2=sfx2, --sfx
   func=func --function
  }
@@ -357,7 +361,7 @@ function assigns_sel_gene()
 	local gene = sel_gene
 	local gene_index = f_gene_slot.gene_index
   plyr.genes[gene_index] = gene
-	gene_slots[gene_index].gene_id = f_gene_slot.gene_id
+	gene_slots[gene_index].gene_id = gene.index
 	gene_slots[gene_index].gene = gene
 	del(gene_inventory,gene)
   set_org_stats()
@@ -405,7 +409,7 @@ function evaluate_chromo(chromossome)
 
   --check every mutation for possible matches
   for i=1,#mutation_data do
-    local eval_mut=mutation_data[i]
+    local eval_mut=build_mutation(i)
     local req_spec=eval_mut.spec --required specializations
     local ok
 
@@ -427,7 +431,7 @@ function evaluate_chromo(chromossome)
       end
 
       if ok then
-        unlocked_mut = eval_mut
+        unlocked_mut = i
         break
       end
     end
@@ -446,7 +450,7 @@ function assign_mutation(mut_index,mut_id)
 	mut_slot.mut_index = mut_index
 	mut_slot.mutation = mutation
 	mut_slot.activated = true
-	plyr.mutations[mut_index] = mutations
+	plyr.mutations[mut_index] = mutation
 end
 
 function delete_mutation(mutation_slot)
@@ -963,7 +967,7 @@ function draw_mutation_crystal(mutation,x,y,big)
  
  sspr(csx,csy,csz,csz,x,y) --crystal
  reset_pal()
- sspr(dsx,dsy,dsz,dsz,x+iofst,y+iofst) --icon
+ if (dsx and dsy) sspr(dsx,dsy,dsz,dsz,x+iofst,y+iofst) --icon, when specified
 end
 
 function draw_chromossomes()
