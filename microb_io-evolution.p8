@@ -21,7 +21,71 @@ function _init()
  prev_update = _update
  prev_draw = _draw
 
+  -- layer stack
+  --  every open screen or menu is a "layer" in this list.
+  --  layer_stack[1] is the base screen, the last item is the layer on top.
+  --  only the top layer reads input, but all layers are drawn (bottom to top).
+  --    buttons       grid of buttons to navigate
+  --    row, col      currently focused cell (remembered)
+  --    focused_btn   currently focused button (remembered)
+  --    draw          function(layer) to render
+  --    update        optional function(layer) for custom input handling
+  --    cursor_mode   optional: show cursor on the focused button
+  ui_layer_stack={}
+
  evolution_init()
+end
+
+--generic update for every ui layer
+function _update()
+  local layer = ui_layer_stack[#ui_layer_stack] --top ui layer
+  local btn_grid = layer.buttons
+
+  --navigation direction every frame
+  --tonum: true/false -> 1/0
+  local move_x = tonum(btnp(➡️))-tonum(btnp(⬅️))
+  local move_y = tonum(btnp(⬇️))-tonum(btnp(⬆️))
+
+  --move focus clamped to the grid, clamp with new row
+  local new_frow = mid(1,layer.row+move_y,#btn_grid)
+  local new_fcol = mid(1,layer.col+move_x,#btn_grid[new_frow])
+  local new_fbtn = btn_grid[new_frow][new_fcol]
+
+  if new_fbtn!=layer.focused_btn then
+    sfx(8) --focus moved
+  elseif move_x!=0 or move_y!=0 then
+    sfx(9) --bump into edge
+  end
+
+  layer.row,layer.col,layer.focused_btn = new_frow,new_fcol,new_fbtn
+
+  if layer.update then
+    --this layer handles its own input (move gene,assing gene,...)
+    layer.update(layer)
+  elseif btnp(❎) and new_fbtn.on_select then
+    --run function stored in the focused button
+    new_fbtn.on_select(new_fbtn)
+  elseif btnp(🅾️) and #ui_layer_stack>1 then
+    --goes back one layer (never closes the base screen)
+    pop_ui_layer()
+  end
+end
+
+--generic draw for every layer
+function _draw()
+  cls()
+
+  --only the cursor in the topmost screen (if it has one) is drawn
+  local cursor_layer
+  for layer in all(ui_layer_stack) do
+    if (layer.cursor_mode) cursor_layer = layer
+  end
+
+  --draw layers from bottom to top
+  for layer in all(ui_layer_stack) do
+    layer.draw(layer)
+    if (layer==cursor_layer) draw_cursor(layer)
+  end
 end
 
 function load_game()
@@ -65,18 +129,22 @@ function evolution_init()
  n_act_muts=0
  n_pas_muts=0
 
+  --6 rows: top buttons, 4 rows for gene slots, bottom buttons
+  --can be navigated
 	evo_btn_matrix={
 		{},{},{},{},{},{},
 	}
 
+  --3 rows for mutation slots
+  --can't be navigated
 	evo_mut_matrix={
 		{},{},{}
 	}
 
- f_row,f_col=1,1
- evo_f_row,evo_f_col=1,1
- f_btn={}
- evo_f_btn={}
+  f_row,f_col=1,1
+  evo_f_row,evo_f_col=1,1
+  f_btn={}
+  evo_f_btn={}
   show_cursor = true
   cursor_mode = "selec"
   cursor_x = 200
@@ -95,18 +163,10 @@ function evolution_init()
 
  swap_gene_state = false
 
- buy_gene(build_gene(2))
- buy_gene(build_gene(2))
- buy_gene(build_gene(2))
- buy_gene(build_gene(4))
- buy_gene(build_gene(4))
- buy_gene(build_gene(4))
- buy_gene(build_gene(1))
- buy_gene(build_gene(1))
- buy_gene(build_gene(1))
- buy_gene(build_gene(3))
- buy_gene(build_gene(3))
- buy_gene(build_gene(3))
+  local testing_inventory = {2,2,2,4,4,1,1,1,3,3,3}
+  for i=1,#testing_inventory do
+    buy_gene(build_gene(testing_inventory[i]))
+  end
 
  evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,6,6,7,7,true,false,46,1,{})
 
@@ -123,6 +183,7 @@ function evolution_init()
    gene_slots[gi] = evo_btn_matrix[r][c]
   end
  end
+  genes_btn_matrix = {unpack(evo_btn_matrix,2,5)}
 
  --chromossomes and mutation slots
  local crx,cry
@@ -130,17 +191,19 @@ function evolution_init()
  local cgi={0,0,0,0} --chromo gene indexes
  local cri={1,2,3} --chromo row indexes
  for i=1,3 do
-  local gene_indexes = {
-    {1,5,2,6},
-    {2,6,3,7},
-    {3,7,4,8},
-    {5,9,6,10},
-    {6,10,7,11},
-    {7,11,8,12},
-    {9,13,10,14},
-    {10,14,11,15},
-    {11,15,12,16},
-  }
+  local gene_index_src = "1,5,2,6|2,6,3,7|3,7,4,8|5,9,6,10|6,10,7,11|7,11,8,12|9,13,10,14|10,14,11,15|11,15,12,16"
+  -- local gene_indexes = {
+  --   {1,5,2,6},
+  --   {2,6,3,7},
+  --   {3,7,4,8},
+  --   {5,9,6,10},
+  --   {6,10,7,11},
+  --   {7,11,8,12},
+  --   {9,13,10,14},
+  --   {10,14,11,15},
+  --   {11,15,12,16}
+  -- }
+  local gene_indexes = ssplit(gene_index_src,"|",",")
   for c=1,3 do
    mi+=1
    crx=18+(31*(c-1))
@@ -154,11 +217,6 @@ function evolution_init()
  evo_btn_matrix[6][2] = make_ui_btn("skip","skip_evolve",true,56,106,25,15,false,true,0,0,{10,9,2,7,5})
  evo_btn_matrix[6][3] = make_ui_btn("evolve!","confirm_evolve",true,85,106,36,15,false,true,0,0,{11,3,1,7,5})
 
-
-  -- assign_gene(5,4)
-  -- assign_gene(9,1)
-  -- assign_gene(3,3)
-  -- assign_gene(13,2)
   set_org_stats()
   plyr.c_stats = plyr.n_stats
 
@@ -356,16 +414,24 @@ function assign_gene(gene_index,gene_id)
   set_org_stats()
 end
 
---assigns currently selected gene to currently selected slot
-function assigns_sel_gene()
-	local gene = sel_gene
-	local gene_index = f_gene_slot.gene_index
-  plyr.genes[gene_index] = gene
-	gene_slots[gene_index].gene_id = gene.index
-	gene_slots[gene_index].gene = gene
-	del(gene_inventory,gene)
-  set_org_stats()
-	evaluate_chromos(gene_slots[gene_index])
+-- --assigns currently selected gene to currently selected slot
+-- function assigns_sel_gene()
+-- 	local gene = sel_gene
+-- 	local gene_index = f_gene_slot.gene_index
+--   plyr.genes[gene_index] = gene
+-- 	gene_slots[gene_index].gene_id = gene.index
+-- 	gene_slots[gene_index].gene = gene
+-- 	del(gene_inventory,gene)
+-- 	evaluate_chromos(gene_slots[gene_index])
+-- end
+
+--assigns a gene to a slot
+function place_gene(gene,slot)
+  plyr.genes[slot.gene_index] = gene
+  slot.gene_id = gene.index
+  slot.gene = gene
+  del(gene_inventory,gene) --removes from inventory, if it wasn't moving/swaping
+  evaluate_chromos(slot)
 end
 
 --deletes the gene in the currently selected slot
@@ -652,9 +718,7 @@ function move_gene_state(swap_gene)
 
   delete_gene()
 
-  genes_btn_matrix = copy_table(evo_btn_matrix)
-  deli(genes_btn_matrix,6)
-  deli(genes_btn_matrix,1)
+  genes_btn_matrix = {unpack(evo_btn_matrix,2,5)}
 
   if (swap_gene_state) then cursor_mode="swap" else cursor_mode = "move" end
 
@@ -714,6 +778,26 @@ end
 
 -->8
 --ui functions
+
+--open new ui layer on top of others
+function push_ui_layer(layer)
+  --start on 1st row and column unless told otherwise
+  layer.row = layer.row or 1
+  layer.col = layer.col or 1
+  layer.focused_btn = layer.buttons[layer.row][layer.col]
+  add(ui_layer_stack,layer)  
+end
+
+--closes top-most ui layer
+--layer bellow becomes active again and regains focus
+function pop_ui_layer()
+  deli(ui_layer_stack)
+end
+
+--closes every layer except the base screen
+function pop_all_ui_layers()
+  while #ui_layer_stack>1 do pop_ui_layer() end
+end
 
 function make_ui_btn(label,btype,focusable,x,y,w,h,sprt,gel,sx,sy,c_table)
   local n_btn={
