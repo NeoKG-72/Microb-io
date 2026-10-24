@@ -18,8 +18,8 @@ function _init()
  x_pressed = false
  o_pressed = false
 
- prev_update = _update
- prev_draw = _draw
+ -- prev_update = _update
+ -- prev_draw = _draw
 
   -- layer stack
   --  every open screen or menu is a "layer" in this list.
@@ -39,26 +39,11 @@ end
 --generic update for every ui layer
 function _update()
   local layer = ui_layer_stack[#ui_layer_stack] --top ui layer
-  local btn_grid = layer.buttons
 
-  --navigation direction every frame
-  --tonum: true/false -> 1/0
-  local move_x = tonum(btnp(➡️))-tonum(btnp(⬅️))
-  local move_y = tonum(btnp(⬇️))-tonum(btnp(⬆️))
+  --layers with fixed-focus=true use directional input for other actions
+  if(not layer.fixed_focus) cycle_ui_btns(layer)
 
-  --move focus clamped to the grid, clamp with new row
-  local new_frow = mid(1,layer.row+move_y,#btn_grid)
-  local new_fcol = mid(1,layer.col+move_x,#btn_grid[new_frow])
-  local new_fbtn = btn_grid[new_frow][new_fcol]
-
-  if new_fbtn!=layer.focused_btn then
-    sfx(8) --focus moved
-  elseif move_x!=0 or move_y!=0 then
-    sfx(9) --bump into edge
-  end
-
-  layer.row,layer.col,layer.focused_btn = new_frow,new_fcol,new_fbtn
-
+  local focused_btn = layer.focused_btn
   if layer.update then
     --this layer handles its own input (move gene,assing gene,...)
     layer.update(layer)
@@ -142,13 +127,13 @@ function evolution_init()
 	}
 
   f_row,f_col=1,1
-  evo_f_row,evo_f_col=1,1
+  -- evo_f_row,evo_f_col=1,1
   f_btn={}
-  evo_f_btn={}
+  -- evo_f_btn={}
   show_cursor = true
   cursor_mode = "selec"
-  cursor_x = 200
-  cursor_y = 200
+  -- cursor_x = 200
+  -- cursor_y = 200
 
   chromossomes={}
   gene_slots={}
@@ -159,11 +144,11 @@ function evolution_init()
  nucleos=50
 
  gene_inventory={}
- sel_gene = build_gene(3)
+ --sel_gene = build_gene(3)
 
- swap_gene_state = false
+ --swap_gene_state = false
 
-  local testing_inventory = {2,2,2,4,4,1,1,1,3,3,3}
+  local testing_inventory = split("2,2,2,4,4,1,1,1,3,3,3")
   for i=1,#testing_inventory do
     buy_gene(build_gene(testing_inventory[i]))
   end
@@ -190,26 +175,23 @@ function evolution_init()
  local mi=0 --mutation index
  local cgi={0,0,0,0} --chromo gene indexes
  local cri={1,2,3} --chromo row indexes
+
+  -- local gene_index_src = "1,5,2,6|2,6,3,7|3,7,4,8|5,9,6,10|6,10,7,11|7,11,8,12|9,13,10,14|10,14,11,15|11,15,12,16"
+  -- local gene_indexes = ssplit(gene_index_src,"|",",")
+
  for i=1,3 do
-  local gene_index_src = "1,5,2,6|2,6,3,7|3,7,4,8|5,9,6,10|6,10,7,11|7,11,8,12|9,13,10,14|10,14,11,15|11,15,12,16"
-  -- local gene_indexes = {
-  --   {1,5,2,6},
-  --   {2,6,3,7},
-  --   {3,7,4,8},
-  --   {5,9,6,10},
-  --   {6,10,7,11},
-  --   {7,11,8,12},
-  --   {9,13,10,14},
-  --   {10,14,11,15},
-  --   {11,15,12,16}
-  -- }
-  local gene_indexes = ssplit(gene_index_src,"|",",")
   for c=1,3 do
    mi+=1
+
+    --slot indexes
+    --left column (top,btm) then right column (top,btm)
+    local first_slot = (i-1)*4+c
+    local gene_indexes = {first_slot,first_slot+4,first_slot+1,first_slot+5}
+
    crx=18+(31*(c-1))
    cry=31+(17*(i-1))
    evo_mut_matrix[i][c] = make_mutation_slot(crx+9,cry+2,mi)
-   chromossomes[mi] = make_chromossome(crx,cry,gene_indexes[mi],evo_mut_matrix[i][c])
+   chromossomes[mi] = make_chromossome(crx,cry,gene_indexes,evo_mut_matrix[i][c])
   end
  end
   
@@ -220,10 +202,16 @@ function evolution_init()
   set_org_stats()
   plyr.c_stats = plyr.n_stats
 
-  _update=evolution_update
-  _draw=evolution_draw
+  -- _update=evolution_update
+  -- _draw=evolution_draw
+  push_ui_layer{
+    buttons=evo_btn_matrix,
+    draw=evolution_draw,
+    cursor_mode="selec"
+  }
 end
 
+--deprecate?
 function evolution_update()
 
  cycle_ui_btns(evo_btn_matrix)
@@ -254,10 +242,9 @@ function evolution_update()
  end
 end
 
-function evolution_draw()
- cls()
-
+function evolution_draw(layer)
  --window base
+ --replace this with string-based function later!
  sspr(0,92,128,26,0,0)
  sspr(0,120,128,8,0,120)
  sspr(0,120,128,1,0,26,128,94)
@@ -272,7 +259,8 @@ function evolution_draw()
  --draw chromossomes
  draw_chromossomes()
 
- draw_ui_btns(evo_btn_matrix,evo_f_btn)
+ -- draw_ui_btns(evo_btn_matrix,evo_f_btn)
+ draw_ui_btns(layer.buttons,layer.focused_btn)
 
  --draw gene slots
  for gen_slot in all(gene_slots) do
@@ -297,25 +285,42 @@ function evolution_draw()
  end
 
   --print organism's stats
-  local stat_col = 13
-  for dstat,dstat_val in pairs(plyr.n_stats) do
-    local stat_txt = {max_health="hp",atk="at",def="df",max_speed="sp",reg="rg"}
-    local stat_xc = {max_health=18,atk=49,def=80,max_speed=111,reg=18}
-    local stat_y = {max_health=88,atk=88,def=88,max_speed=88,reg=94}
-    local val_txt = clamp_number(dstat_val,4,true)
-    local txt = stat_txt[dstat]..":"..val_txt
-    local stat_x = center_txt(txt,stat_xc[dstat])
 
-    if (dstat_val>plyr.c_stats[dstat]) then stat_col = 3
-    elseif (dstat_val<plyr.c_stats[dstat]) then stat_col = 8
-    else stat_col = 13 end
-    print(txt,stat_x,stat_y[dstat],stat_col)
+  -- local stat_col = 13
+  -- for dstat,dstat_val in pairs(plyr.n_stats) do
+  --   local stat_txt = {max_health="hp",atk="at",def="df",max_speed="sp",reg="rg"}
+  --   local stat_xc = {max_health=18,atk=49,def=80,max_speed=111,reg=18}
+  --   local stat_y = {max_health=88,atk=88,def=88,max_speed=88,reg=94}
+  --   local val_txt = clamp_number(dstat_val,4,true)
+  --   local txt = stat_txt[dstat]..":"..val_txt
+  --   local stat_x = center_txt(txt,stat_xc[dstat])
+
+  --   if (dstat_val>plyr.c_stats[dstat]) then stat_col = 3
+  --   elseif (dstat_val<plyr.c_stats[dstat]) then stat_col = 8
+  --   else stat_col = 13 end
+  --   print(txt,stat_x,stat_y[dstat],stat_col)
+  -- end
+
+  --stat names in same order as player stats
+  local stat_txt = split("hp,at,df,sp,rg")
+  set_org_stats()
+  for i=1,5 do
+    local new_val = plyr.n_stats[i]
+    local old_val = plyr.c_stats[i]
+    local txt = stat_txt[i]..":"..clamp_number(new_val,4,true)
+  
+    local center_xcs = {18,49,80,111,18}
+    local center_x = center_xcs[i]
+    local text_y = 88+(i\5)*6
+
+    local stat_col = 13
+    if (new_val>old_val) stat_col = 3
+    if (new_val<old_val) stat_col = 8
+    print(txt,center_txt(txt,center_x),text_y,stat_col)
   end
 
  print_outl("genes",7,5,true,16,7)
  print_outl(pad_number(nucleos,4,false),7,5,true,16,16)
-
- draw_cursor()
 end
 
 --build gene from source data and index
@@ -340,7 +345,7 @@ function make_gene(index,name,tier,stat_increased,num_increase,stat_decreased,nu
 end
 
 function make_gene_slot(x,y,gene_index)
-	local n_gslot=make_ui_btn(gene_index,"gene slot",true,x,y,9,9,true,false,53,29,{})
+	local n_gslot=make_ui_btn(gene_index,open_gene_slot_menu,true,x,y,9,9,true,false,53,29,{})
 	n_gslot.gene_index=gene_index
 	n_gslot.gene_id=""
   n_gslot.gene=nil
@@ -581,6 +586,8 @@ end
 
 -->8
 --gene slot options menu
+
+--deprecate?
 function gene_slot_menu_open(f_gene_slot)
   x_pressed,o_pressed = false,false
   f_row,f_col = 1,1
@@ -610,6 +617,7 @@ function gene_slot_menu_open(f_gene_slot)
   _draw = gene_slot_menu_draw
 end
 
+--deprecate?
 function gene_slot_menu_update()
  
   cycle_ui_btns(gene_slot_menu_btns)
@@ -635,6 +643,7 @@ function gene_slot_menu_update()
   end
 end
 
+--deprecate?
 function gene_slot_menu_draw()
  evolution_draw()
 
@@ -642,29 +651,89 @@ function gene_slot_menu_draw()
  draw_ui_btns(gene_slot_menu_btns,f_btn)
 end
 
+--options menu for gene slots
+function open_gene_slot_menu(slot)
+  f_gene_slot = slot --remember owner slot
+
+  if slot.gene then --if slot has a gene
+    local start_move_gene = function(pressed_button)
+      move_gene_state(pressed_button.label=="swap") 
+    end
+
+    open_menu(slot.x+4,slot.y+10,"move,swap,replace,discard",
+      start_move_gene, --move gene
+      start_move_gene, --swap gene
+      assign_gene_state, --replace gene
+      function() --discard gene (asks for confirmation first)
+        open_confirm("discard this gene?",delete_gene)
+      end
+    )
+  else --if slot is empty
+    open_menu(slot.x+4,slot.y+10,"add",assign_gene_state)
+  end
+end
+
 -->8
 --assigning gene state
 function assign_gene_state()
-  available_genes = remove_duplicates(gene_inventory) --get unique genes available in inventory
+  --get unique genes available in inventory
+  available_genes = remove_duplicates(gene_inventory)
 
   --if slot already has a gene, try to remove it from the list of available genes
-  if (f_gene_slot.gene != nil) then
+  if f_gene_slot.gene then
     for gene in all(available_genes) do
-      if (gene.name == f_gene_slot.gene.name) then
+      if (gene.name==f_gene_slot.gene.name) then
         del(available_genes,gene)
         break
       end
     end
   end
 
-  sel_gene_index = 1
-  sel_gene = available_genes[1]
-  cursor_mode = "addg"
+  if #available_genes==0 then --no available genes
+    sfx(9)
+    return
+  end
 
-  _update = assign_gene_update
-  _draw = assign_gene_draw
+  pop_ui_layer()
+
+  -- sel_gene_index = 1
+  -- sel_gene = available_genes[1]
+  -- cursor_mode = "addg"
+
+  -- _update = assign_gene_update
+  -- _draw = assign_gene_draw
+
+  local sel_gene_index = 1
+
+  push_ui_layer{
+    buttons = {{f_gene_slot}},
+    fixed_focus = true, --directionl output cycles genes
+    cursor_mode = "addg",
+
+    update = function()
+      if (btnp(⬅️)) sel_gene_index-=1
+      if (btnp(➡️)) sel_gene_index+=1
+      --wrap around
+      sel_gene_index=(sel_gene_index-1)%#sel_gene_index+1
+    
+      if btnp(❎) then --confirm gene selection
+        place_gene(available_genes[sel_gene_index],f_gene_slot)
+        pop_ui_layer()
+      elseif btnp(🅾️) then --cancel
+        pop_ui_layer()
+      end
+    end,
+
+    draw = function()
+      draw_gene(available_genes[sel_gene_index],f_gene_slot.x+1,f_gene_slot.y+1) --gene preview
+      sspr(39,27,13,13,f_gene_slot.x-2,f_gene_slot.y-2)
+      draw_arrow(f_gene_slot.x+12,f_gene_slot.y+1,btn(➡️),false)
+      draw_arrow(f_gene_slot.x-8,f_gene_slot.y+1,btn(⬅️),true)
+    end
+  }
 end
 
+--deprecate?
 function assign_gene_update()
   x_pressed = btn(❎)
   o_pressed = btn(🅾️)
@@ -688,10 +757,12 @@ function assign_gene_update()
   end
 end
 
+--deprecate?
 function assign_gene_draw()
   cursor_x = f_gene_slot.x + 6
   cursor_y = f_gene_slot.y + 7
-  evolution_draw()
+
+  -- evolution_draw()
 
   draw_gene(sel_gene,f_gene_slot.x+1,f_gene_slot.y+1)
   sspr(39,27,13,13,f_gene_slot.x-2,f_gene_slot.y-2) --frame selected gene
@@ -709,7 +780,9 @@ end
 
 -->8
 --moving gene state
-function move_gene_state(swap_gene)
+
+--deprecate?
+function old_move_gene_state()
   swap_gene_state = swap_gene
   sel_gene = f_gene_slot.gene
   sel_gene_prev_slot = f_gene_slot
@@ -718,14 +791,63 @@ function move_gene_state(swap_gene)
 
   delete_gene()
 
-  genes_btn_matrix = {unpack(evo_btn_matrix,2,5)}
-
   if (swap_gene_state) then cursor_mode="swap" else cursor_mode = "move" end
 
   _update = move_gene_update
   _draw = move_gene_draw
 end
 
+--works when simply moving or swaping
+-- is_swap: true = if target slot has gene, swap the two genes
+function move_gene_state(is_swap)
+  local origin_slot = f_gene_slot
+  local carried_gene = origin_slot.gene
+  local base_layer = ui_layer_stack[1] --ui layer to return to
+
+  pop_ui_layer() --close gene slot menu
+  delete_gene() --gene leaves slot when moving
+
+  push_ui_layer{
+    buttons = genes_btn_matrix,
+    row = base_layer.row-1,
+    col = base_layer.col,
+    cursor_mode = is_swap and "swap" or "move",
+
+    update = function(layer)
+      local target_slot = layer.focused_btn --focused slot
+
+      if btnp(❎) then --if confirm: place carried gene in target slot
+        if is_swap and target_slot.gene then --if new slot has gene both switch p´laces
+          place_gene(target_slot.gene,origin_slot)
+        end
+        place_gene(carried_gene,target_slot)
+
+        --set evo screen focus on new slot
+        base_layer.row = layer.row+1
+        base_layer.col = layer.col
+        base_layer.focused_btn = target_slot
+        pop_ui_layer()
+      elseif btnp(🅾️) then --if cancel: return gene to origin slot
+        place_gene(carried_gene,origin_slot)
+        pop_ui_layer()
+      end
+    end,
+
+    draw = function(layer)
+      local hovered_slot = layer.focused_btn
+      --redraw slots and genes
+      draw_ui_btns(genes_btn_matrix,hovered_slot)
+      for slot in all(gene_slots) do
+        if (slot.gene) draw_gene(slot.gene,slot.x+1,slot.y+1)
+      end
+
+      --carried gene follows cursor
+      draw_gene(carried_gene,hovered_slot.x+1,hovered_slot.y+1)
+    end
+  }
+end
+
+--deprecate?
 function move_gene_update()
   cycle_ui_btns(genes_btn_matrix)
 
@@ -763,8 +885,10 @@ function move_gene_update()
   end
 end
 
+--deprecate?
 function move_gene_draw()
-  evolution_draw()
+  -- evolution_draw()
+
   --draw gene slots
   draw_ui_btns(genes_btn_matrix,f_btn)
   for gen_slot in all(gene_slots) do
@@ -799,15 +923,16 @@ function pop_all_ui_layers()
   while #ui_layer_stack>1 do pop_ui_layer() end
 end
 
-function make_ui_btn(label,btype,focusable,x,y,w,h,sprt,gel,sx,sy,c_table)
+function make_ui_btn(label,on_select,focusable,x,y,w,h,sprt,gel,sx,sy,c_table)
   local n_btn={
 		label=label,
-		btype=btype,
+		on_select=on_select,
 		x=x,y=y,w=w,h=h,
 		sprt=sprt or false,
     gel=gel or false,
 		sx=sx,sy=sy,c_table=c_table,
-    focusable=focusable,focused=false,selected=false
+    -- focusable=focusable,focused=false,selected=false
+    focusable=focusable,selected=false
 	}
 
  return n_btn
@@ -821,18 +946,18 @@ function draw_ui_btns(btn_list,mf_btn)
       if (c_btn==mf_btn) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
       sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
 
-      if (c_btn.btype=="gene slot" and c_btn.gene!=nil) then
-        print(c_btn.gene.name,c_btn.x+3,c_btn.y+2,8)
-      end
+      -- if (c_btn.gene) then
+      --   print(c_btn.gene.name,c_btn.x+3,c_btn.y+2,8)
+      -- end
 
     --draw gel button
     elseif (c_btn.gel) then
-      draw_gel_btn(c_btn.x,c_btn.y,c_btn.w,c_btn.h,c_btn.c_table,c_btn.label,c_btn.focused)
+      draw_gel_btn(c_btn.x,c_btn.y,c_btn.w,c_btn.h,c_btn.c_table,c_btn.label,c_btn==focused_btn)
 
     --draw text only button
     else 
       --if (c_btn==mf_btn and c_btn.focusable) then
-      if (c_btn.focused and c_btn.focusable) then
+      if (c_btn==focused_btn) then
         print_outl(c_btn.label,7,1,true,c_btn.x,c_btn.y)
       else
         print_outl(c_btn.label,7,"d",true,c_btn.x,c_btn.y)
@@ -843,29 +968,27 @@ function draw_ui_btns(btn_list,mf_btn)
  end
 end
 
-function cycle_ui_btns(btn_matrix)
-  local nf_row,nf_col = f_row,f_col
-  local lst_row = f_row
+function cycle_ui_btns(layer)
+ local grid=layer.buttons
 
-  if (btnp(⬆️)) nf_row-=1
-  if (btnp(⬇️)) nf_row+=1
-  if (btnp(⬅️)) nf_col-=1
-  if (btnp(➡️)) nf_col+=1
-  local btn_pressed = btnp(⬆️) or btnp(⬇️) or btnp(⬅️) or btnp(➡️)
-  --check if direction valid or not to play apropriate sound
-  nf_row = min(mid(1,nf_row,#btn_matrix),#btn_matrix)
-  nf_col = min(mid(1,nf_col,#btn_matrix[nf_row]),#btn_matrix[nf_row])
-  
-  f_row = nf_row
-  f_col = nf_col
+ -- direction pressed this frame: -1, 0 or 1 on each axis
+ local move_x=tonum(btnp(➡️))-tonum(btnp(⬅️))
+ local move_y=tonum(btnp(⬇️))-tonum(btnp(⬆️))
 
-  local nf_btn = btn_matrix[nf_row][nf_col]
-  if (f_btn!=nil) f_btn.focused = false
-  if (nf_btn!=f_btn) then sfx(8) elseif (btn_pressed) then sfx(9) end
-  if (nf_btn!=nil and nf_btn.focusable) then f_btn = nf_btn else f_btn=nil end
-  if (f_btn!=nil and f_btn.focusable) then f_btn.focused = true end
+ -- clamp inside the grid, use new row
+ local new_row=mid(1,layer.row+move_y,#grid)
+ local new_col=mid(1,layer.col+move_x,#grid[new_row])
+ local new_btn=grid[new_row][new_col]
+
+ if new_btn!=layer.focused_btn then
+  sfx(8) --focus moved
+ elseif move_x!=0 or move_y!=0 then
+  sfx(9) --bumped into edge
+ end
+ layer.row,layer.col,layer.focused_btn=new_row,new_col,new_btn
 end
 
+--deprecate?
 function confirm_menu_open(pprev_update,pprev_draw,pon_confirm,query_txt)
   x_pressed,o_pressed = false,false
   prev_f_row,prev_f_col,prev_f_btn = f_row,f_col,f_btn
@@ -887,6 +1010,7 @@ function confirm_menu_open(pprev_update,pprev_draw,pon_confirm,query_txt)
   _draw = confirm_menu_draw
 end
 
+--deprecate?
 function confirm_menu_update()
   
   cycle_ui_btns(conf_menu_btns)
@@ -911,6 +1035,7 @@ function confirm_menu_update()
   end
 end
 
+--deprecate?
 function confirm_menu_draw()
  prev_draw()
 
@@ -918,6 +1043,58 @@ function confirm_menu_draw()
  draw_ui_btns(conf_menu_btns,f_btn)
 
  print(cfm_txt,28,107,5)
+end
+
+--opens a popup menu
+-- labels: contains the option names
+-- ...: one function per label in same order, wich is run when option is selected
+function open_menu(cx,top_x,labels,...)
+  local actions = {...} --functions in options
+  local label_list = split(labels)
+  local menu_buttons = {}
+  local panel_w = 0
+
+  for i=1,#label_list do
+    panel_w = max(panel_w,#label_list[i]*4+7) --width: longest label + padding (7px)
+  end
+  local panel_x = cx-panel_w\2 --"\" for integer division (!)
+  local panel_h = #label_list*8+5 --8px per option + padding (5px)
+
+  --one button per option
+  for i=1,#label_list do
+    add(menu_buttons,{make_ui_btn(label_list[i],actions[i],true,panel_x+4,top_y+8*i-4,10,5,false,false,0,0,{})})
+  end
+
+  push_ui_layer{
+    buttons = menu_buttons,
+    draw = function(layer)
+      draw_panel(panel_x,top_y,panel_w,panel_h)
+      draw_ui_btns(menu_buttons,layer.focused_btn)
+    end
+  }
+end
+
+--opens a popup confirm menu
+function open_confirm(question,on_confirm)
+  push_ui_layer{
+    col = 2, --start on cancel for safety
+
+    buttons = {{
+      make_ui_btn("confirm",function()
+        --if "confirm" selected, execute the action and return to base screen
+        on_confirm()
+        pop_all_ui_layers()
+      end,true,36,118,0,0,false,false,0,0,0),
+      --if "cancel" selected, returns to previous screen
+      make_ui_btn("cancel",pop_ui_layer,true,68,118,0,0,false,false,0,0,0)
+    }},
+
+    draw = function(layer)
+      draw_panel(23,101,81,27)
+      draw_ui_btns(layer.buttons,layer.focused_btn)
+      print(question,28,107,5)
+    end
+  }
 end
 
 -- warning popup
@@ -936,6 +1113,7 @@ function warning_popup_draw()
 
 end
 
+--deprecate?
 function return_prev_btn_state()
  f_row = prev_f_row
  f_col = prev_f_col
@@ -944,6 +1122,7 @@ function return_prev_btn_state()
  _draw = prev_draw
 end
 
+--deprecate?
 function return_evo_screen()
   f_row = evo_f_row
   f_col = evo_f_col
@@ -1017,10 +1196,19 @@ function draw_gel_btn(x,y,w,h,c_table,txt,focused)
   print_outl(txt,c_table[4],c_table[5],true,x+5,y+5)
 end
 
-function draw_cursor()
-  local sprt_tbl = {selec={40,8,7,9},addg={47,8,8,8},move={55,8,9,9},swap={40,17,9,9}}
-  local sprt = sprt_tbl[cursor_mode]
-  if (show_cursor) sspr(sprt[1],sprt[2],sprt[3],sprt[4],cursor_x,cursor_y)
+--sprt_tbl: {sprite x, sprite y, width, height, offset from bottom-right corner of button}
+function draw_cursor(layer)
+  local sprt_tbl = {selec={40,8,7,9,2},addg={47,8,8,8,3},move={55,8,9,9,4},swap={40,17,9,9,4}}
+  local sprt_x,sprt_y,sprt_w,sprt_h,offset=unpack(sprt_tbl[layer.cursor_mode])
+  local button=layer.focused_btn
+  -- if (show_cursor) sspr(sprt[1],sprt[2],sprt[3],sprt[4],cursor_x,cursor_y)
+  if (show_cursor) sspr(sprt_x,sprt_y,sprt_w,sprt_h,button.x+button.w-offset,button.y+button.h-offset)
+end
+
+function draw_arrow(x,y,pressed,flipped)
+  if (pressed) pal({[7]=6,[6]=13,[13]=1}) --darker colors when pressed
+  sspr(58,18,5,7,x,y,5,7,flipped)
+  reset_pal()
 end
 
 function draw_gene(gene,x,y)
@@ -1272,6 +1460,7 @@ function has(table,value)
 	return has
 end
 
+--deprecate?
 function copy_table(table)
 	local ntable = {}
 	for index,item in pairs(table) do
@@ -1280,33 +1469,48 @@ function copy_table(table)
 	return ntable
 end
 
-function remove_duplicates(table)
+-- function remove_duplicates(table)
+--   local seen = {}
+--   local unique = {}
+  
+--   for item in all(table) do
+--     local key = ""
+--     for k,v in pairs(item) do
+--       local val=""
+
+--       if (type(v)=="table") do
+--         local subv = ""
+--         for sv in all(v) do
+--           subv..=sv
+--         end
+--         val..=subv
+--       else
+--         val = v
+--       end
+      
+--       key..=k.."="..val..","
+--     end
+--     if not seen[key] then
+--       seen[key] = true
+--       add(unique, item)
+--     end
+--   end
+  
+--   return unique
+-- end
+
+--returns the gene list with only one gene per type
+function remove_duplicates(gene_list)
   local seen = {}
   local unique = {}
-  
-  for item in all(table) do
-    local key = ""
-    for k,v in pairs(item) do
-      local val=""
 
-      if (type(v)=="table") do
-        local subv = ""
-        for sv in all(v) do
-          subv..=sv
-        end
-        val..=subv
-      else
-        val = v
-      end
-      
-      key..=k.."="..val..","
-    end
-    if not seen[key] then
-      seen[key] = true
-      add(unique, item)
+  for gene in all(gene_list) do
+    if not seen[gene.index] then
+      seen[gene_index] = true
+      add(unique.gene)
     end
   end
-  
+
   return unique
 end
 
