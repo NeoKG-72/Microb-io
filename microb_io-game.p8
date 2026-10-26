@@ -7,12 +7,20 @@ __lua__
 
 function _init()
  poke(0x5f2e,1) --needed to be able to use custom palettes
- cartdata("microb_io") --cartdata id to store saved data
+ poke(24372,1) --needed for fill patterns with transparency (?)
+ cartdata("microb_io_dev") --cartdata id to store saved data
+
+ frame_count = 0
 
  gene_data_src="a|3|0.05|4|0.03|5|2|8,8#b|4|0.05|1|0.03|7|2|8,8#c|2|0.05|3|0.03|10|2|8,8#d|1|0.05|2|0.03|15|2|8,8"
  gene_data=sssplit(gene_data_src,"#","|",",")
  mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|5|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
  mutation_data=sssplit(mutation_data_src,"#","|",",")
+
+  matter_sprites=ssplit("69,11,1,0|71,10,3,1|74,9,5,2|68,14,7,3","|",",")
+  org_color_tables=ssplit("14,8,2,5/12,13,1,5/10,9,4,2/11,3,1,5","/",",")
+  size_sprites=ssplit("8,8,0,10,2,4,2|10,0,8,3,11,4,3|12,0,18,4,22,4,4|14,0,30,4,34,6,4|16,0,44,5,49,6,5|18,0,60,6,66,10,6|20,18,46,24,52,10,6|22,16,0,23,7,10,7|24,14,22,21,29,12,7","|",",")
+  ai_dist={{0,0},{1,2},{2,5},{3,3}}
 
  custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
  reset_pal()
@@ -53,7 +61,7 @@ function _init()
   genes={},
   c_stats={},
   n_stats={},
-  stat_mods={}, --stat modifiers calculated from genes and mutations
+  --stat_mods={}, --stat modifiers calculated from genes and mutations
   mutations={},
   pas_muts={}, --passive mutations
   act_muts={}, --active mutations
@@ -140,26 +148,15 @@ function game_init()
 	_update=game_update
 	_draw=game_draw
 	
- --further background objects
- for i=1,60 do
-  local nobj={
-   x=rndb(up_crnr-lo_crnr,lo_crnr+lo_crnr),
-   y=rndb(up_crnr-lo_crnr,lo_crnr+lo_crnr),
-   c=5,
-   sz=rndb_f(2,30)
-  }
-  add(bg_objects,nobj)
- end
- --closer background objects
- for i=61,120 do
-  local nobj={
-   x=rndb(up_crnr-lo_crnr,lo_crnr+lo_crnr),
-   y=rndb(up_crnr-lo_crnr,lo_crnr+lo_crnr),
-   c=1,
-   sz=rndb_f(2,20)
-  }
-  add(bg_objects,nobj)
- end
+ --background objects
+  for i=1,120 do
+    add(bg_objects,{
+      x=rndb(up_crnr-lo_crnr,lo_crnr*2),
+      y=rndb(up_crnr-lo_crnr,lo_crnr*2),
+      c=i>60 and 1 or 5,
+      sz=rndb_f(2,i>60 and 20 or 30)
+    })
+  end
 
 	create_playerorg()
  n_act_muts=#plyr.act_muts --num of equipped active mutations
@@ -179,6 +176,7 @@ function game_init()
 end
 
 function game_update()
+  frame_count+=1
 	
 	--spawns ai organisms on the map
 	if (time()%org_spawn_t==0 and
@@ -200,23 +198,17 @@ function game_update()
   create_pickup(ptype)
  end
 
- update_orgs()
- if (#level_fx_trail>=150) then
-  local cul=#level_fx_trail-150
-  for i=1,cul do
-   del(level_fx_trail,rnd(level_fx_trail))
-  end
- end
- upd_fx(level_fx_trail)
-	upd_fx(level_fx_btm)
- upd_fx(level_fx_top)
- upd_fx(hud_fx)
+  update_orgs()
+  upd_fx(level_fx_trail)
+  upd_fx(level_fx_btm)
+  upd_fx(level_fx_top)
+  upd_fx(hud_fx)
 
- hud_top=mid(hud_top+1,-37,0)
- hud_btm=mid(hud_btm-1,0,70)
- hud_lft=mid(hud_lft+1,-70,0)
- hud_rgt=mid(hud_rgt-1,0,60)
- used_mut_textc=mid(used_mut_textc+1,0,45)
+  hud_top=mid(hud_top+1,-37,0)
+  hud_btm=mid(hud_btm-1,0,70)
+  hud_lft=mid(hud_lft+1,-70,0)
+  hud_rgt=mid(hud_rgt-1,0,60)
+  used_mut_textc=mid(used_mut_textc+1,0,45)
 
  if (evolve_ready) then
   evo_hud_top = mid(0,evo_hud_top+0.7,-37)
@@ -255,6 +247,7 @@ function game_draw()
  --print(#level_fx_trail,20,20,8)
  print("orgs: "..#level_orgs,2,30,8)
  print("matter: "..#level_matter,2,36,8)
+ print(stat(1),2,42,8)
 
  --if (evolve_ready and evolve_time<=0) evolve_draw()
  --evolve_draw()
@@ -333,23 +326,23 @@ end
 function make_org(x,y,l,player)
 	local norg = {
 		x=x,y=y,dx=0,dy=0,nx=x,ny=y, --position
-  cx=0,cy=0,r=0,
+    cx=0,cy=0,r=0,
 		level=l or 1, --organism level
 		matter=0,
 		player=player,
 		dead=false,
 		dmg_cdwn=dmg_cdwn,
-  dmg_f_cdwn=dmg_f_cdwn,
-  flash_f_cdwn=dmg_f_cdwn,
+    dmg_f_cdwn=dmg_f_cdwn,
+    flash_f_cdwn=dmg_f_cdwn,
 		bnc_cdwn=15,
-  colided=false,colided_org={},orgs_colided={}, --stores colisions with other orgs
-  gfx={ --stores data for visuals and effects
+    colided=false,colided_org={}, --stores colisions with other orgs
+    gfx={ --stores data for visuals and effects
 			col=1, --[1]:red, [2]:blue, [3]:yellow, [4]:green
 			c_table={14,8,2,5}, --default color table is red
 			sz_nms={} --contains coords of sprites from size level
-  },
-  trail_ff=false,
-  ai={} --stores data needed for org ai and behavior
+    },
+    trail_ff=false,
+    ai={} --stores data needed for org ai and behavior
 	}
 	
 	return norg
@@ -358,13 +351,6 @@ end
 --ai org setup
 function create_aiorg()
  local norg
-
- ai_dist={
-  {0,0}, --0: no ai
-  {1,2}, --1: passive
-  {2,5}, --2: neutral
-  {3,3}  --3: agressive
- }
 
   --only spawns new org when outside camera view
   repeat
@@ -426,18 +412,14 @@ end
 
 function update_orgs()
 
- cor_move = cocreate(move_orgs)
-  
- --sets the desired new positions for all orgs
- coresume(cor_move)
+  plan_org_moves() --sets desired new position for all orgs
+  check_all_org_colis() --calculates all org-org collisions
+  apply_org_moves() --solves org collisions and apply final movement
 
- --calculates all org-org collisions
- check_all_org_colis()
-
- --solves org collisions and apply final movement
- coresume(cor_move)
-
+  local org_number = 0
  for uorg in all(level_orgs) do
+  org_number+=1
+
   if (not uorg.dead) then
    uorg.bnc_cdwn = min(bnc_cdwn,uorg.bnc_cdwn+1)
    uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
@@ -459,14 +441,18 @@ function update_orgs()
    upd_anim(uorg.anim)
    uorg.cx,uorg.cy = get_org_center(uorg)
    uorg.r = get_org_radius(uorg)
-   set_org_stats(uorg)
 
-   --collision with matter
-   for matter in all(level_matter) do
-    if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
-   end
+    --collision with matter
+    --ai orgs only look for matter every 3 frames, player org checks every frame
+    if (uorg.player or (frame_count+org_number)%3==0) then
+     for matter in all(level_matter) do
+      if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
+     end
+    end
 
    if (uorg.player) then
+    set_org_stats(uorg) --rebuilt every frame to reset temporary multipliers
+
     porg.flash_f_cdwn = min(dmg_f_cdwn,porg.flash_f_cdwn+1)
    
     --collision with level pickups
@@ -504,10 +490,8 @@ function update_orgs()
  end
 end
 
---move all orgs, with collision handling
-function move_orgs()
- 
- --sets the desired new positions for all orgs
+--sets the desired new positions for all orgs
+function plan_org_moves()
  for morg in all(level_orgs) do
   local stats = morg.stats
   local inc = stats.max_speed*stats.acc
@@ -550,23 +534,23 @@ function move_orgs()
 
   upd_dxdy(morg)
  end
+end
 
- --calls back to upd_orgs() to calculate collisions
- yield()
-
- --then solve collisions for all orgs and apply movement
+--solve collisions for all orgs and apply movement
+function apply_org_moves()
  for org_a in all(level_orgs) do
   if (org_a.colided) then
 
    local corg_b = org_a.colided_org
-
-   if (org_a.player) then --player-side collision handling
+   --player-side collision handling
+   if (org_a.player) then 
     if rchance(0.8) then
      if rchance(0.5) then porg.dx=0 else porg.dy=0 end
     end
     if (abs(porg.dx)>=0.1 or abs(porg.dy)>=0.1) hit_org(porg,corg_b)
    
-   else --ai-side collision handling
+   --ai-side collision handling
+   else 
     if rchance(0.3) then --try to reverse direction if colided
      if rchance(0.5) then
       org_a.dx=-org_a.dx
@@ -640,9 +624,7 @@ end
 
 --checks if porg is within awareness radius
 function sees_porg(org)
- local porgcx,porgcy=get_org_center(porg)
- local orgcx,orgcy=get_org_center(org)
- return (cir_cir_colis(orgcx,orgcy,org.ai.aware_r,porgcx,porgcy,porgcy-porg.y,74) and (not porg.dead) and (not porg.states.cloak))
+ return (cir_cir_colis(org.cx,org.cy,org.ai.aware_r,porg.cx,porg.cy,porg.cy-porg.y,74) and (not porg.dead) and (not porg.states.cloak))
 end
 
 --check collision between first org and second org, in the direction first org wants do go (chage later!)
@@ -655,31 +637,30 @@ end
 --checks collision between every possible pair of orgs
 function check_all_org_colis()
  
- --set all orgs colided as false before checking
- for i=1,#level_orgs do
-  level_orgs[i].colided = false
-  level_orgs[i].orgs_colided = {}
- end
-
- for i=1,#level_orgs do
-  local c_orga = level_orgs[i]
+  --set all orgs colided as false before checking
+  for org in all(level_orgs) do
+    org.colided=false
+    org.n_colis=0 -- how many orgs this org is touching this frame
+  end
 
   --check all possible org pairs for collisions
   --if a collision happens, register it in both orgs
-  for ni=i+1,#level_orgs do
-   local c_orgb = level_orgs[ni]
-
-   if (check_coli_orgs(c_orga,c_orgb)) then
-    c_orga.colided = true
-    c_orgb.colided = true
-    add(c_orga.orgs_colided,c_orgb)
-    add(c_orgb.orgs_colided,c_orga)
-   end
+  for i=1,#level_orgs do
+    for j=i+1,#level_orgs do
+      local org_a,org_b=level_orgs[i],level_orgs[j]
+      if check_coli_orgs(org_a,org_b) then
+        register_coli(org_a,org_b)
+        register_coli(org_b,org_a)
+      end
+    end
   end
+end
 
-  --if org a colided with multiple orgs b, randomly chose 1 org b to keep for colision resolving
-  if (c_orga.colided) c_orga.colided_org = rnd(c_orga.orgs_colided)
- end
+--remembers that org touched oorg, if org colided with multiple oorgs, randomly chose 1 oorg to keep for colision resolving
+function register_coli(org,oorg)
+  org.colided=true
+  org.n_colis+=1
+  if (rnd(org.n_colis)<1) org.colided_org=oorg
 end
 
 --check collision between org and matter
@@ -773,7 +754,7 @@ function set_ai_params(org,ai_type,chaser,runner,col,level)
  org.ai.chaser=chaser
  org.ai.runner=runner
  org.gfx.col=col
- org.gfx.c_table=get_clr_tbl(col)
+ org.gfx.c_table=org_color_tables[col]
  org.level=level
  org.sz_lvl=level --change this later!
  org.ai.aware_r=map_range(level,1,9,35,74,true) --this stat scales with size
@@ -831,9 +812,9 @@ function set_org_stats(org)
   stats.reg=upd_stats[5]
   stats.acc=0.3
   org.stats=stats
-  plyr.c_stats = stats
-  plyr.n_stats = stats
-  plyr.stat_mods=stat_mods
+  --plyr.c_stats = stats
+  --plyr.n_stats = stats
+  --plyr.stat_mods=stat_mods
 end
 
 --org: org that is hitting
@@ -916,17 +897,19 @@ function draw_orgs()
       set_org_pal(org)
 
       local stats=org.stats
-      orgw=org.anim.sw
-      orgh=org.anim.sh
+      local orgw=org.anim.sw
+      local orgh=org.anim.sh
 
       --flash red when damaged, flash white when leveling up
       --set outline and damage color
       if (org.dmg_f_cdwn<dmg_f_cdwn) then
         --zero palette to damage color
-        for c=1,15 do pal(c,8) end
+        -- for c=1,15 do pal(c,8) end
+        memset(0x5f01,8,15)
       elseif (org.flash_f_cdwn<dmg_f_cdwn) then
         --zero palette to flash color
-        for c=1,15 do pal(c,7) end
+        -- for c=1,15 do pal(c,7) end
+        memset(0x5f01,7,15)
       else
         outl_spr(org.anim.sx,org.anim.sy,orgw,orgh,5,org.x,org.y,org.anim.flpd)
         set_org_pal(org)
@@ -1036,13 +1019,18 @@ end
 --cycles the selected ability
 function cycle_ability()
  if (n_act_muts>0) then --is there at least 1 active mutatiomn equipped
-  local rsg_mutations={}
-  for i=1,n_act_muts do
-   local ni=i+1
-   if (ni>#plyr.act_muts) ni=1
-   rsg_mutations[ni]=plyr.act_muts[i]
-  end
-  plyr.act_muts=rsg_mutations
+  -- local rsg_mutations={}
+  -- for i=1,n_act_muts do
+  --  local ni=i+1
+  --  if (ni>#plyr.act_muts) ni=1
+  --  rsg_mutations[ni]=plyr.act_muts[i]
+  -- end
+  -- plyr.act_muts=rsg_mutations
+
+  --cycles active abilities
+  --takes the last mutation out and puts it first, same order as before
+  add(plyr.act_muts,deli(plyr.act_muts),1)
+
   if (n_act_muts>1) sfx(29) else sfx(28)
   used_mut_textc=0
   used_mut_text=plyr.act_muts[n_act_muts].name
@@ -1156,10 +1144,8 @@ function create_matter()
 end
 
 function draw_matter()
- local mat_spr_src="69,11,1,0|71,10,3,1|74,9,5,2|68,14,7,3"
- local spr_tbl=ssplit(mat_spr_src,"|",",")
 	for dmatter in all(level_matter) do
-  local tbl = spr_tbl[dmatter.size]
+  local tbl = matter_sprites[dmatter.size]
   sspr(tbl[1],tbl[2],tbl[3],tbl[3],dmatter.x-tbl[4],dmatter.y-tbl[4])
 	end
 end
@@ -1324,15 +1310,20 @@ function draw_hud()
  end
 end
 
+hud_parts_cache = {}
+--wrapper function to draw hud parts with repeated parameters
 function hud_sspr(params,direction) --direction [0]:top [1]:bottom [2]:left [3]:right [4]:evolution timer
+  hud_parts_cache[params] = hud_parts_cache[params] or split(params) --split only once to cache
+  local part = hud_parts_cache[params]
+
  local xmod,ymod=0,0
  if (direction==0) ymod=hud_top
  if (direction==1) ymod=hud_btm
  if (direction==2) xmod=hud_lft
  if (direction==3) xmod=hud_rgt
  if (direction==4) ymod=evo_hud_top
- local n_params=split(params)
- sspr(n_params[1],n_params[2],n_params[3],n_params[4],n_params[5]+xmod,n_params[6]+ymod)
+
+ sspr(part[1],part[2],part[3],part[4],part[5]+xmod,part[6]+ymod)
 end
 
 function draw_mutation_crystal(mutation,x,y,big)
@@ -1374,7 +1365,7 @@ end
 
 --call when need to change org sprites because of change in size level
 function set_org_anim_sprites(org)
- set_size_sprites(org)
+ org.gfx.sz_nms=size_sprites[org.sz_lvl]
  org.anim=make_anim(org.gfx.sz_nms[2],org.gfx.sz_nms[3],org.gfx.sz_nms[1],org.gfx.sz_nms[1],0,1,0.15,true)
 end
 
@@ -1486,25 +1477,21 @@ end
 --update fx particles
 function upd_fx(fx_table)
 	for fx in all(fx_table) do
-		
 		--lifetime
 		fx.t+=1
-		if (fx.t>fx.die or (not is_fxinscreen(fx))) then del(fx_table,fx) end
+    --cull particles outside of screen
+		if (fx.t>fx.die or (not is_fxinscreen(fx))) then del(fx_table,fx) end 
 		
-  if (not fx.sprit and fx.txt==nil) then --if fx is dot/circle, set color
- 		if fx.t/fx.die < 1/#fx.c_table then
- 			fx.c=fx.c_table[1]
- 		elseif fx.t/fx.die < 2/#fx.c_table then
- 			fx.c=fx.c_table[2]
- 		elseif fx.t/fx.die < 3/#fx.c_table then
- 			fx.c=fx.c_table[3]
- 		elseif fx.t/fx.die < 4/#fx.c_table then
- 			fx.c=fx.c_table[4]
- 		end
-  end
-		
-		--physics
-  fx.dy+=fx.grav
+    if (not fx.sprit and fx.txt==nil) then --if fx is dot/circle, set color
+      if not fx.sprit and fx.txt==nil then
+        local n=#fx.c_table
+        -- lifetime progress (0 to 1) picks the color: first color at the start, last at the end
+        fx.c=fx.c_table[min(n,flr(fx.t/fx.die*n)+1)]
+   		end
+    end
+  		
+  	--physics
+    fx.dy+=fx.grav
 
 		if (fx.grow) fx.r+=.15
 		if (fx.shrink) fx.r-=.15
@@ -1529,26 +1516,19 @@ function draw_fx(fx_table)
   else --if particle is dot/circle
  		--draw pixel for size 1, draw
  		--circle for larger
- 		if fx.r<=1 then
- 			pset(fx.x,fx.y,fx.c)
- 		else
-    if (fx.fill==1) fillp(▒)
-    if (fx.oval) then --oval
-     local params={fx.x,fx.y,fx.x+1+(fx.r*2),fx.y+1+(fx.r*2),fx.c}
-     if (fx.fill==0 or fx.fill==1) then
-      ovalfill(unpack(params))
-  			else
-      oval(unpack(params))
-     end
-    else --circle
-     local params={fx.x,fx.y,fx.r,fx.c}
-     if (fx.fill==0 or fx.fill==1) then
-      circfill(unpack(params))
-     else
-      circ(unpack(params))
-     end
+    if fx.r<=1 then
+      pset(fx.x,fx.y,fx.c)
+    else
+      if (fx.fill==1) fillp(▒)
+      local filled=fx.fill<2 -- fill 0 and 1 are filled shapes, 2 is hollow
+      if fx.oval then
+        local shape=filled and ovalfill or oval
+        shape(fx.x,fx.y,fx.x+1+fx.r*2,fx.y+1+fx.r*2,fx.c)
+      else
+        local shape=filled and circfill or circ
+        shape(fx.x,fx.y,fx.r,fx.c)
+      end
     end
- 		end
    fillp()
   end
 	end
@@ -1556,6 +1536,7 @@ end
 
 --motion trail effect
 function trail(fx_table,x,y,w,c_table,num)
+  if (#fx_table>=150) return --if more than 150 particles, skip creating more
 	for i=0,num do
 		add_fx(
 			fx_table,
@@ -1619,7 +1600,8 @@ end
 --draws outline of sprite
 function outl_spr(sx,sy,sw,sh,col_outl,x,y,flp)
  --zero palette to outline color
- for c=1,15 do pal(c,col_outl) end
+ -- for c=1,15 do pal(c,col_outl) end
+ memset(0x5f01,col_outl,15)
  
  --draw outline
  sspr(sx,sy,sw,sh,x+1,y,sw,sh,flp)
@@ -1673,6 +1655,7 @@ function get_clr_tbl(col)
 end
 
 --sets org's sprite list from size level
+--deprecate?
 function set_size_sprites(org)
  local src="8,8,0,10,2,4,2|10,0,8,3,11,4,3|12,0,18,4,22,4,4|14,0,30,4,34,6,4|16,0,44,5,49,6,5|18,0,60,6,66,10,6|20,18,46,24,52,10,6|22,16,0,23,7,10,7|24,14,22,21,29,12,7"
 
@@ -1692,7 +1675,7 @@ function set_size_sprites(org)
 end
 
 --draws the background in game state
-function game_background()
+function old_game_background()
  poke(24372,1)
 
  local uc=-20 --upper screen corner
@@ -1726,6 +1709,30 @@ function game_background()
   end
  end
  camera()fillp()
+end
+
+--draws bg objects first to last in world space
+function draw_bg_layer(first,last)
+  camera(cam_x,cam_y)
+  fillp(▒)
+  for i=first,last do
+    local obj=bg_objects[i]
+    circfill(obj.x,obj.y,obj.sz,obj.c)
+  end
+  camera() --back to screen space for the vignette
+end
+
+--draws the background in game state
+function game_background()
+  draw_bg_layer(1,60) --far objects
+  for ring=0,28 do
+    --dither pattern goes 16 -> 1 for the first 16 rings (color 5), then 16 -> 4 (color 1)
+    fillp(dither[16-ring%16])
+    ovalfill(-20+3*ring,-20+3*ring,147-3*ring,147-3*ring,ring<16 and 5 or 1)
+    --closer objects sit between the two vignette layers
+    if (ring==15) draw_bg_layer(61,120)
+  end
+  fillp()
 end
 
 --moves bg objects for parallax effect
@@ -1896,13 +1903,23 @@ function map_range(in_value,in_min,in_max,out_min,out_max,in_bounds)
 end
 
 --pads out a number adding 0's to either side of it
-function pad_number(num,length,right)
+--deprecate?
+function old_pad_number(num,length,right)
  if (#tostr(num)>=length) return num
  if (right) then
   return pad_number(num,length-1,right).."0"
  else
   return "0"..pad_number(num,length-1,right)
  end 
+end
+
+--pads out a number adding 0's to either side of it
+function pad_number(num,length,right)
+  if (right) then
+    return sub(num.."000000",-length)
+  else
+    return sub("000000"..num,-length)
+  end
 end
 
 function get_org_center(org)

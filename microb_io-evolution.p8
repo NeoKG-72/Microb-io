@@ -6,7 +6,7 @@ __lua__
 
 function _init()
 	poke(0x5f2e,1) --needed to be able to use custom palettes
- cartdata("microb_io") --cartdata id to store saved data
+ cartdata("microb_io_dev") --cartdata id to store saved data
 
  gene_data_src="a|1|3|0.05|4|0.03|5|2|10,9,0#b|1|4|0.05|1|0.03|7|2|12,1,7#c|1|2|0.05|3|0.03|10|2|8,2,7#d|1|1|0.05|2|0.03|15|2|11,3,7"
  gene_data=sssplit(gene_data_src,"#","|",",")
@@ -47,9 +47,9 @@ function _update()
   if layer.update then
     --this layer handles its own input (move gene,assing gene,...)
     layer.update(layer)
-  elseif btnp(❎) and new_fbtn.on_select then
+  elseif btnp(❎) and focused_btn.on_select then
     --run function stored in the focused button
-    new_fbtn.on_select(new_fbtn)
+    focused_btn.on_select(focused_btn)
   elseif btnp(🅾️) and #ui_layer_stack>1 then
     --goes back one layer (never closes the base screen)
     pop_ui_layer()
@@ -302,20 +302,21 @@ function evolution_draw(layer)
   -- end
 
   --stat names in same order as player stats
-  local stat_txt = split("hp,at,df,sp,rg")
+  local stat_txt=split("hp,at,df,sp,rg")
+  local stat_key=split("max_health,atk,def,max_speed,reg")
   set_org_stats()
-  for i=1,5 do
-    local new_val = plyr.n_stats[i]
-    local old_val = plyr.c_stats[i]
-    local txt = stat_txt[i]..":"..clamp_number(new_val,4,true)
-  
-    local center_xcs = {18,49,80,111,18}
-    local center_x = center_xcs[i]
-    local text_y = 88+(i\5)*6
 
-    local stat_col = 13
-    if (new_val>old_val) stat_col = 3
-    if (new_val<old_val) stat_col = 8
+  for i=1,5 do
+    local key=stat_key[i]
+    local new_val=plyr.n_stats[key]
+    local old_val=plyr.c_stats[key]
+    local txt=stat_txt[i]..":"..clamp_number(new_val,4,true)
+    local center_xcs={18,49,80,111,18}
+    local center_x=center_xcs[i]
+    local text_y=88+(i\5)*6
+    local stat_col=13
+    if (new_val>old_val) stat_col=3
+    if (new_val<old_val) stat_col=8
     print(txt,center_txt(txt,center_x),text_y,stat_col)
   end
 
@@ -714,7 +715,7 @@ function assign_gene_state()
       if (btnp(⬅️)) sel_gene_index-=1
       if (btnp(➡️)) sel_gene_index+=1
       --wrap around
-      sel_gene_index=(sel_gene_index-1)%#sel_gene_index+1
+      sel_gene_index=(sel_gene_index-1)%#available_genes+1
     
       if btnp(❎) then --confirm gene selection
         place_gene(available_genes[sel_gene_index],f_gene_slot)
@@ -939,6 +940,8 @@ function make_ui_btn(label,on_select,focusable,x,y,w,h,sprt,gel,sx,sy,c_table)
 end
 
 function draw_ui_btns(btn_list,mf_btn)
+  local focused_btn = ui_layer_stack[#ui_layer_stack].focused_btn
+
  for buttons_row in all(btn_list) do
   for c_btn in all(buttons_row) do
     --draw sprite button
@@ -1048,7 +1051,7 @@ end
 --opens a popup menu
 -- labels: contains the option names
 -- ...: one function per label in same order, wich is run when option is selected
-function open_menu(cx,top_x,labels,...)
+function open_menu(cx,top_y,labels,...)
   local actions = {...} --functions in options
   local label_list = split(labels)
   local menu_buttons = {}
@@ -1506,8 +1509,8 @@ function remove_duplicates(gene_list)
 
   for gene in all(gene_list) do
     if not seen[gene.index] then
-      seen[gene_index] = true
-      add(unique.gene)
+      seen[gene.index] = true
+      add(unique,gene)
     end
   end
 
