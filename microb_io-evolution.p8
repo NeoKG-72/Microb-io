@@ -18,6 +18,8 @@ function _init()
  x_pressed = false
  o_pressed = false
 
+ load_game()
+
  -- prev_update = _update
  -- prev_draw = _draw
 
@@ -31,9 +33,10 @@ function _init()
   --    draw          function(layer) to render
   --    update        optional function(layer) for custom input handling
   --    cursor_mode   optional: show cursor on the focused button
-  ui_layer_stack={}
 
- evolution_init()
+  -- stat(6) is the text passed by load(file,breadcrumb,param) from another cart;
+  -- it's empty when this cart is run directly, so that case opens the title
+  set_screen(stat(6)=="evolve" and evolution_init or title_init)
 end
 
 --generic update for every ui layer
@@ -74,27 +77,8 @@ function _draw()
 end
 
 function load_game()
-end
 
-function save_game()
-end
-
--->8
---title screen state
-
-function title_init()
-end
-
-function title_update()
-end
-
-function title_draw()
-end
-
--->8
---evolution screen state
-function evolution_init()
-	--player data
+  --player data
  plyr={
   score_lo=0,score_hi=0, --lower and higher parts of score
   c_matter=0,
@@ -111,6 +95,34 @@ function evolution_init()
   act_muts={}, --active mutations
   emutation=1, --currently equipped mutation
  }
+  nucleos=50
+  gene_inventory={}
+
+  local testing_inventory = split("2,2,2,4,4,1,1,1,3,3,3")
+  for i=1,#testing_inventory do
+    buy_gene(build_gene(testing_inventory[i]))
+  end
+end
+
+function save_game()
+end
+
+-->8
+--title screen state
+
+function title_init()
+ local title_buttons={
+  {make_ui_btn("play",start_game,true,44,70,40,15,false,true,0,0,{11,3,1,7,5})}, -- start_game: reroute to begin game later
+  {make_ui_btn("evolve",function() set_screen(evolution_init) end,true,44,90,40,15,false,true,0,0,{10,9,2,7,5})}
+ }
+ push_ui_layer{buttons=title_buttons,draw=title_draw}
+end
+function title_draw()
+end
+
+-->8
+--evolution screen state
+function evolution_init()
  n_act_muts=0
  n_pas_muts=0
 
@@ -141,17 +153,10 @@ function evolution_init()
 
 	genes={}
 	mutations={}
- nucleos=50
 
- gene_inventory={}
  --sel_gene = build_gene(3)
 
  --swap_gene_state = false
-
-  local testing_inventory = split("2,2,2,4,4,1,1,1,3,3,3")
-  for i=1,#testing_inventory do
-    buy_gene(build_gene(testing_inventory[i]))
-  end
 
  evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,6,6,7,7,true,false,46,1,{})
 
@@ -202,6 +207,17 @@ function evolution_init()
   set_org_stats()
   plyr.c_stats = plyr.n_stats
 
+  for i=1,16 do
+    if (plyr.genes[i]) place_gene(plyr.genes[i],gene_slots[i])
+  end
+  set_org_stats()
+  plyr.c_stats=plyr.n_stats -- baseline for the green/red stat comparison
+
+  --stat names in same order as player stats
+  stat_txt=split("hp,at,df,sp,rg")
+  stat_key=split("max_health,atk,def,max_speed,reg")
+  center_xcs={18,49,80,111,18}
+
   -- _update=evolution_update
   -- _draw=evolution_draw
   push_ui_layer{
@@ -209,37 +225,6 @@ function evolution_init()
     draw=evolution_draw,
     cursor_mode="selec"
   }
-end
-
---deprecate?
-function evolution_update()
-
- cycle_ui_btns(evo_btn_matrix)
- evo_f_row = f_row
- evo_f_col = f_col
- evo_f_btn = f_btn
-
-  --draw cursor
- if (f_btn!=nil) then
-  cursor_x = evo_f_btn.x + evo_f_btn.w-2
-  cursor_y = evo_f_btn.y + evo_f_btn.h-2
-  cursor_mode = "selec"
- end
-
- --set_org_stats()
-
- if (f_btn.btype=="gene slot") f_gene_slot = f_btn
-
-  x_pressed = btnp(❎)
-  o_pressed = btnp(🅾️)
-
- if (btnp(❎)) then --select
-  if (f_btn.btype=="gene slot") then
-   gene_slot_menu_open(gene_slots[f_btn.gene_index])
-  end
- end
- if (btnp(🅾️)) then --back
- end
 end
 
 function evolution_draw(layer)
@@ -301,17 +286,11 @@ function evolution_draw(layer)
   --   print(txt,stat_x,stat_y[dstat],stat_col)
   -- end
 
-  --stat names in same order as player stats
-  local stat_txt=split("hp,at,df,sp,rg")
-  local stat_key=split("max_health,atk,def,max_speed,reg")
-  set_org_stats()
-
   for i=1,5 do
     local key=stat_key[i]
     local new_val=plyr.n_stats[key]
     local old_val=plyr.c_stats[key]
     local txt=stat_txt[i]..":"..clamp_number(new_val,4,true)
-    local center_xcs={18,49,80,111,18}
     local center_x=center_xcs[i]
     local text_y=88+(i\5)*6
     local stat_col=13
@@ -588,70 +567,6 @@ end
 -->8
 --gene slot options menu
 
---deprecate?
-function gene_slot_menu_open(f_gene_slot)
-  x_pressed,o_pressed = false,false
-  f_row,f_col = 1,1
-
-  --coords for the gene slot menu
-  gsm_y = f_gene_slot.y+10
-
-  gene_slot_menu_btns={}
-  if (f_gene_slot.gene!=nil) then
-    gsm_x = f_gene_slot.x-13
-    gene_slot_menu_btns = {{},{},{},{}}
-    add(gene_slot_menu_btns[1],make_ui_btn("move","move gene",true,gsm_x+4,gsm_y+4,10,5,false,false,0,0,{}))
-    add(gene_slot_menu_btns[2],make_ui_btn("swap","swap gene",true,gsm_x+4,gsm_y+12,10,5,false,false,0,0,{}))
-    add(gene_slot_menu_btns[3],make_ui_btn("replace","replace gene",true,gsm_x+4,gsm_y+20,10,5,false,false,0,0,{}))
-    add(gene_slot_menu_btns[4],make_ui_btn("discard","discard gene",true,gsm_x+4,gsm_y+28,10,5,false,false,0,0,{}))
-    gsm_w = 35
-    gsm_h = 37
-  else
-    gsm_x = f_gene_slot.x-5
-    gene_slot_menu_btns = {{}}
-    add(gene_slot_menu_btns[1],make_ui_btn("add","add gene",true,gsm_x+4,gsm_y+4,10,5,false,false,0,0,{}))
-    gsm_w = 19
-    gsm_h = 13
-  end
-
-  _update = gene_slot_menu_update
-  _draw = gene_slot_menu_draw
-end
-
---deprecate?
-function gene_slot_menu_update()
- 
-  cycle_ui_btns(gene_slot_menu_btns)
-  gen_slt_men_f_row = f_row
-  gen_slt_men_f_btn = f_btn
-
-  x_pressed = btn(❎)
-  o_pressed = btn(🅾️)
-
-  local can_add_gene = (#gene_inventory>0)
-  if (btnp(❎)) then --select
-    if (f_btn!=nil) then
-      if (f_btn.btype=="move gene") move_gene_state(false)
-      if (f_btn.btype=="swap gene") move_gene_state(true)
-      if (f_btn.btype=="discard gene") confirm_menu_open(gene_slot_menu_update,gene_slot_menu_draw,delete_gene,"discard this gene?")
-      if (f_btn.btype=="add gene" or f_btn.btype=="replace gene") then
-        if (can_add_gene) then assign_gene_state() else sfx(9) end
-      end
-    end
-  end
-  if (btnp(🅾️)) then --back
-    return_evo_screen()
-  end
-end
-
---deprecate?
-function gene_slot_menu_draw()
- evolution_draw()
-
- draw_panel(gsm_x,gsm_y,gsm_w,gsm_h)
- draw_ui_btns(gene_slot_menu_btns,f_btn)
-end
-
 --options menu for gene slots
 function open_gene_slot_menu(slot)
   f_gene_slot = slot --remember owner slot
@@ -734,69 +649,8 @@ function assign_gene_state()
   }
 end
 
---deprecate?
-function assign_gene_update()
-  x_pressed = btn(❎)
-  o_pressed = btn(🅾️)
-
-  --cycle available genes to assign
-  if (btnp(⬅️)) sel_gene_index-=1
-  if (btnp(➡️)) sel_gene_index+=1
-  if (sel_gene_index>#available_genes) then
-    sel_gene_index=1
-  elseif (sel_gene_index<=0) then
-    sel_gene_index=#available_genes
-  end
-  sel_gene = available_genes[sel_gene_index]
-
-  if (btnp(❎)) then --confirm, assigns the selected gene in the selected slot
-    assigns_sel_gene()
-    return_evo_screen()
-  end
-  if (btnp(🅾️)) then --cancel, return to evolution screen
-    return_evo_screen()
-  end
-end
-
---deprecate?
-function assign_gene_draw()
-  cursor_x = f_gene_slot.x + 6
-  cursor_y = f_gene_slot.y + 7
-
-  -- evolution_draw()
-
-  draw_gene(sel_gene,f_gene_slot.x+1,f_gene_slot.y+1)
-  sspr(39,27,13,13,f_gene_slot.x-2,f_gene_slot.y-2) --frame selected gene
-
-  --arrows
-  if (btn(➡️)) pal({[7]=6,[6]=13,[13]=1})
-  sspr(58,18,5,7,f_gene_slot.x+12,f_gene_slot.y+1)
-  reset_pal()
-  if (btn(⬅️)) pal({[7]=6,[6]=13,[13]=1})
-  sspr(58,18,5,7,f_gene_slot.x-8,f_gene_slot.y+1,5,7,true)
-  reset_pal()
-
-  draw_cursor()
-end
-
 -->8
 --moving gene state
-
---deprecate?
-function old_move_gene_state()
-  swap_gene_state = swap_gene
-  sel_gene = f_gene_slot.gene
-  sel_gene_prev_slot = f_gene_slot
-  f_row = evo_f_row-1
-  f_col = evo_f_col
-
-  delete_gene()
-
-  if (swap_gene_state) then cursor_mode="swap" else cursor_mode = "move" end
-
-  _update = move_gene_update
-  _draw = move_gene_draw
-end
 
 --works when simply moving or swaping
 -- is_swap: true = if target slot has gene, swap the two genes
@@ -848,61 +702,16 @@ function move_gene_state(is_swap)
   }
 end
 
---deprecate?
-function move_gene_update()
-  cycle_ui_btns(genes_btn_matrix)
-
-  if (f_btn.btype=="gene slot") f_gene_slot = f_btn
-  local new_gene_slot = f_gene_slot
-
-  if (f_btn!=nil) then
-    cursor_x = f_btn.x + f_btn.w-4
-    cursor_y = f_btn.y + f_btn.h-4
-  end
-
-  if (btnp(❎)) then --confirm, assigns the selected gene in the new selected slot
-    --if in swap gene mode, take the gene in the new slot and assign it to the old slot
-    if (swap_gene_state and f_gene_slot.gene != nil) then
-      local c_sel_gene = sel_gene --cache current selected gene
-      sel_gene = f_gene_slot.gene --set selected gene as old gene in new slot
-      f_gene_slot = sel_gene_prev_slot --set selected slot as old slot
-      assigns_sel_gene()
-
-      sel_gene = c_sel_gene
-      f_gene_slot = new_gene_slot
-      assigns_sel_gene()
-    else
-      assigns_sel_gene()
-    end
-
-    evo_f_row = f_row+1
-    evo_f_col = f_col
-    return_evo_screen()
-  end
-  if (btnp(🅾️)) then --cancel, returns selected gene to the current slot, return to evolution screen
-    f_gene_slot = sel_gene_prev_slot
-    assigns_sel_gene()
-    return_evo_screen()
-  end
-end
-
---deprecate?
-function move_gene_draw()
-  -- evolution_draw()
-
-  --draw gene slots
-  draw_ui_btns(genes_btn_matrix,f_btn)
-  for gen_slot in all(gene_slots) do
-    if (gen_slot.gene!=nil) draw_gene(gen_slot.gene,gen_slot.x+1,gen_slot.y+1)
-  end
-
-  --draw selected gene under cursor
-  draw_gene(sel_gene,f_gene_slot.x+1,f_gene_slot.y+1)
-  draw_cursor()
-end
-
 -->8
 --ui functions
+
+--pops all ui layers and switches the base screen
+-- screen_init: function to build the new screen
+function set_screen(screen_init)
+  ui_layer_stack = {} --drop all layers
+  screen_init() --new screen pushes its own base layer
+
+end
 
 --open new ui layer on top of others
 function push_ui_layer(layer)
@@ -949,18 +758,13 @@ function draw_ui_btns(btn_list,mf_btn)
       if (c_btn==mf_btn) outl_spr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,1,c_btn.x,c_btn.y,false)
       sspr(c_btn.sx,c_btn.sy,c_btn.w,c_btn.h,c_btn.x,c_btn.y)
 
-      -- if (c_btn.gene) then
-      --   print(c_btn.gene.name,c_btn.x+3,c_btn.y+2,8)
-      -- end
-
     --draw gel button
     elseif (c_btn.gel) then
-      draw_gel_btn(c_btn.x,c_btn.y,c_btn.w,c_btn.h,c_btn.c_table,c_btn.label,c_btn==focused_btn)
+     draw_gel_btn(c_btn.x,c_btn.y,c_btn.w,c_btn.h,c_btn.c_table,c_btn.label,c_btn==mf_btn)
 
     --draw text only button
     else 
-      --if (c_btn==mf_btn and c_btn.focusable) then
-      if (c_btn==focused_btn) then
+      if (c_btn==mf_btn) then
         print_outl(c_btn.label,7,1,true,c_btn.x,c_btn.y)
       else
         print_outl(c_btn.label,7,"d",true,c_btn.x,c_btn.y)
@@ -989,63 +793,6 @@ function cycle_ui_btns(layer)
   sfx(9) --bumped into edge
  end
  layer.row,layer.col,layer.focused_btn=new_row,new_col,new_btn
-end
-
---deprecate?
-function confirm_menu_open(pprev_update,pprev_draw,pon_confirm,query_txt)
-  x_pressed,o_pressed = false,false
-  prev_f_row,prev_f_col,prev_f_btn = f_row,f_col,f_btn
-  f_row,f_col = 1,2
-
-  cfm_x,cfm_y = 23,101
-  cfm_txt = query_txt
-
-  prev_update = pprev_update --previous state update()
-  prev_draw = pprev_draw --previous state draw()
-  on_confirm = pon_confirm --action to confirm or not
-
-  conf_menu_btns = {{
-    make_ui_btn("confirm","confirm",true,36,118,0,0,false,false,0,0,0),
-    make_ui_btn("cancel","cancel",true,68,118,0,0,false,false,0,0,0)
-  }}
-
-  _update = confirm_menu_update
-  _draw = confirm_menu_draw
-end
-
---deprecate?
-function confirm_menu_update()
-  
-  cycle_ui_btns(conf_menu_btns)
-
-  local cancel = false
-
-  x_pressed = btnp(❎)
-  o_pressed = btnp(🅾️)
-
-  if (btnp(❎)) then --select
-    if (f_btn.btype=="cancel") then
-      cancel = true
-    elseif (f_btn.btype=="confirm") then
-      on_confirm()
-      return_evo_screen()
-    end
-  else
-  end
-  if (btnp(🅾️) or cancel) then --back
-    return_prev_btn_state()
-  else
-  end
-end
-
---deprecate?
-function confirm_menu_draw()
- prev_draw()
-
- draw_panel(cfm_x,cfm_y,81,27)
- draw_ui_btns(conf_menu_btns,f_btn)
-
- print(cfm_txt,28,107,5)
 end
 
 --opens a popup menu
@@ -1085,8 +832,8 @@ function open_confirm(question,on_confirm)
     buttons = {{
       make_ui_btn("confirm",function()
         --if "confirm" selected, execute the action and return to base screen
-        on_confirm()
         pop_all_ui_layers()
+        on_confirm()
       end,true,36,118,0,0,false,false,0,0,0),
       --if "cancel" selected, returns to previous screen
       make_ui_btn("cancel",pop_ui_layer,true,68,118,0,0,false,false,0,0,0)
@@ -1114,24 +861,6 @@ end
 
 function warning_popup_draw()
 
-end
-
---deprecate?
-function return_prev_btn_state()
- f_row = prev_f_row
- f_col = prev_f_col
- f_btn = prev_f_btn
- _update = prev_update
- _draw = prev_draw
-end
-
---deprecate?
-function return_evo_screen()
-  f_row = evo_f_row
-  f_col = evo_f_col
-  f_btn = evo_f_btn
-  _update = evolution_update
-  _draw = evolution_draw
 end
 
 function draw_panel(x,y,w,h)
@@ -1461,15 +1190,6 @@ function has(table,value)
 	end
 
 	return has
-end
-
---deprecate?
-function copy_table(table)
-	local ntable = {}
-	for index,item in pairs(table) do
-		ntable[index] = item
-	end
-	return ntable
 end
 
 -- function remove_duplicates(table)
