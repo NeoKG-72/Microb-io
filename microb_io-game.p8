@@ -245,9 +245,9 @@ function game_draw()
  draw_fx(hud_fx)
 
  --print(#level_fx_trail,20,20,8)
- print("orgs: "..#level_orgs,2,30,8)
- print("matter: "..#level_matter,2,36,8)
- print(stat(1),2,42,8)
+ --print("orgs: "..#level_orgs,2,30,8)
+ --print("matter: "..#level_matter,2,36,8)
+ --print(stat(1),2,42,8)
 
  --if (evolve_ready and evolve_time<=0) evolve_draw()
  --evolve_draw()
@@ -599,7 +599,7 @@ end
 function action_input()
  if(time()>2) then
   if (btnp(❎)) then
-   level_up()
+   --level_up()
    x_pressed=true
    cycle_ability()
   else
