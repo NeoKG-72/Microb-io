@@ -671,8 +671,9 @@ function check_coli_mat(org,matter)
  local max_matter_size=2
  if (org.sz_lvl>=2) max_matter_size=3
  if (org.sz_lvl>=4) max_matter_size=4
- if (matter.size>max_matter_size) then
-  bump(org,34) --oversized matter: short refusal buzz
+ if (matter.size>max_matter_size) then --if matter too big for org
+  bump(org,34) --refusal buzz
+  spawn_txt_fx(matter.x-10,matter.y-7,"⁶jgg⁶-bᶜ2too large!⁶jggᶜ8⁶y3too large!\0")
   return false
  end
  return true
