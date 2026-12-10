@@ -672,8 +672,9 @@ function check_coli_mat(org,matter)
  if (org.sz_lvl>=2) max_matter_size=3
  if (org.sz_lvl>=4) max_matter_size=4
  if (matter.size>max_matter_size) then --if matter too big for org
+  -- spawn_txt_fx(matter.x-10,matter.y-7,"⁶jgg⁶-bᶜ2too large!⁶jggᶜ8⁶y3too large!")
+  if (org.bnc_cdwn>=bnc_cdwn and is_inscreen(org) and org==porg) then spawn_txt_fx(matter.x-14,matter.y-7,"⁶-bᶜ2too large!⁶jggᶜ8⁶y3too large!") end
   bump(org,34) --refusal buzz
-  spawn_txt_fx(matter.x-10,matter.y-7,"⁶jgg⁶-bᶜ2too large!⁶jggᶜ8⁶y3too large!\0")
   return false
  end
  return true

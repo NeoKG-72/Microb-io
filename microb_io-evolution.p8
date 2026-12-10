@@ -36,8 +36,8 @@ function _init()
 
   -- stat(6) is the text passed by load(file,breadcrumb,param) from another cart;
   -- it's empty when this cart is run directly, so that case opens the title
-  --set_screen(stat(6)=="evolve" and evolution_init or title_init)
-  set_screen(evolution_init)
+  set_screen(stat(6)=="evolve" and evolution_init or title_init)
+  --set_screen(evolution_init)
 end
 
 --generic update for every ui layer
@@ -118,7 +118,12 @@ function title_init()
  }
  push_ui_layer{buttons=title_buttons,draw=title_draw}
 end
-function title_draw()
+
+function title_draw(layer)
+
+  -- draw_ui_btns(evo_btn_matrix,evo_f_btn)
+  draw_ui_btns(layer.buttons,layer.focused_btn)
+
 end
 
 -->8
