@@ -14,7 +14,7 @@ function _init()
 
  gene_data_src="a|3|0.05|4|0.03|5|2|8,8#b|4|0.05|1|0.03|7|2|8,8#c|2|0.05|3|0.03|10|2|8,8#d|1|0.05|2|0.03|15|2|8,8"
  gene_data=sssplit(gene_data_src,"#","|",",")
- mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|5|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
+ mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|15|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
  mutation_data=sssplit(mutation_data_src,"#","|",",")
 
   matter_sprites=ssplit("69,11,1,0|71,10,3,1|74,9,5,2|68,14,7,3","|",",")
@@ -27,20 +27,16 @@ function _init()
 
  game_level=1 --tracks difficulty of the game and availability of resources
 
- max_orgs=35 --max qty of organisms
+ max_orgs=30 --max qty of organisms
  org_spawn_t=0.5 --timer to spawn new organisms
- max_matter=30 --max qty of org. matter
+ max_matter=50 --max qty of org. matter
  mat_spawn_t=0.5 --timer to spawn new org. matter
  max_pickups=2 --max qty of pickups
  pickup_spawn_t=10 --timer to spawn new pickups
 
- --dimensions of the game map
- --up_crnr=128
- --lo_crnr=255
- --up_crnr=0
- --lo_crnr=383
- up_crnr=33
- lo_crnr=350
+  --dimensions of the game map
+  up_crnr=33
+  lo_crnr=350
 
  dmg_f_cdwn=5
  dmg_cdwn=45
@@ -126,20 +122,20 @@ function load_game()
 end
 
 function save_game()
- --if (dget(0)==0) dset(0,1)
- if (dget(1)==0) dset(1,1) --has saved game
- dset(2,1) --game state: game
- dset(3,plyr.level) --player level
- dset(4,game_level) --game level
- dset(5,plyr.score_lo) --lower digits of score
- dset(6,plyr.score_hi) --higher digits of score
+  --if (dget(0)==0) dset(0,1)
+  if (dget(1)==0) dset(1,1) --has saved game
+  dset(2,1) --game state: game
+  dset(3,plyr.level) --player level
+  dset(4,game_level) --game level
+  dset(5,plyr.score_lo) --lower digits of score
+  dset(6,plyr.score_hi) --higher digits of score
 
- for i=12,27 do --genes
-  dset(i,plyr.genes[i-11])
- end
- -- for i=28,36 do --mutations
- --  dset(i,plyr)
- -- end
+  for i=12,27 do --genes
+    dset(i,plyr.genes[i-11])
+  end
+  -- for i=28,36 do --mutations
+  --  dset(i,plyr)
+  -- end
 end
 -->8
 --game state
@@ -547,7 +543,16 @@ function apply_org_moves()
     if rchance(0.8) then
      if rchance(0.5) then porg.dx=0 else porg.dy=0 end
     end
-    if (abs(porg.dx)>=0.1 or abs(porg.dy)>=0.1) hit_org(porg,corg_b)
+    if (abs(porg.dx)>=0.1 or abs(porg.dy)>=0.1) then
+      hit_org(porg,corg_b)
+      --if colided with orgs while cloaked, disable cloak
+      for amutation in all(plyr.act_muts) do
+        if (amutation.name == "cloak" and porg.states.cloak) then
+          toggle_state(porg,amutation,false,amutation.sfx1,amutation.sfx2)
+          amutation.c_cooldown = 0
+        end
+      end
+    end
    
    --ai-side collision handling
    else 
@@ -667,13 +672,14 @@ end
 function check_coli_mat(org,matter)
  if (org==porg and porg.states.intangible) return false
  if (not cir_cir_colis(org.x+org.r,org.y+org.r,flr((org.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size,20)) return false
+ 
  --edible matter sizes: org 1 -> 2, org 2-3 -> 3, org 4+ -> 4
  local max_matter_size=2
  if (org.sz_lvl>=2) max_matter_size=3
  if (org.sz_lvl>=4) max_matter_size=4
  if (matter.size>max_matter_size) then --if matter too big for org
-  if (org.bnc_cdwn>=bnc_cdwn and is_inscreen(org) and org==porg) then spawn_txt_fx(matter.x-14,matter.y-7,"⁶-bᶜ2TOO LARGE!") end
-  bump(org,34) --refusal buzz
+  if (org.bnc_cdwn>=bnc_cdwn and is_inscreen(org) and org.player) then spawn_txt_fx(matter.x-11,matter.y-7,"⁶-bᶜ2TOO BIG!") end
+  if (org.player) bump(org,34) --refusal buzz
   return false
  end
 return true
@@ -885,7 +891,7 @@ function org_death(org)
 	end
 
  explosion(level_fx_btm,orgcx,orgcy,org.sz_lvl,false,1,org.gfx.c_table,5)
- add_sprfx(level_fx_top,orgcx-2,org.y-3,read_args("30,0,-.1,0,0,78,6,6,5"))
+ add_sprfx(level_fx_top,orgcx-2,org.y-3,read_args("30,0,-.1,0,10,12,6,6,5"))
 
 	del(level_orgs,org)
 end
@@ -1091,7 +1097,7 @@ function burst(org)
 
  --scale these with genes and mutations later
  local cr=20
- local cdmg=10
+ local cdmg=7
  --create a circle to collide with other orgs
  hit_sphere(org,org.cx,org.cy,cr,cdmg,true,true,300,true)
 
@@ -1140,7 +1146,10 @@ end
 function create_matter()
  local spawnx=rndb_f(up_crnr,lo_crnr)
  local spawny=rndb_f(up_crnr,lo_crnr)
- local nmatter=make_matter(spawnx,spawny,rndb_f(1,4))
+
+ local mat_siz_dist = {{1,10},{2,6},{3,3},{4,1}} --probability distribution for matter sizes
+
+ local nmatter=make_matter(spawnx,spawny,get_weighted_val(mat_siz_dist))
  add(level_matter,nmatter)
 end
 
@@ -2268,7 +2277,7 @@ a90e000003335073050f3350c305033351130503335113050f3350e305043351a3050f335173050f
 1802000003730077401074009740087401374002750027501c75003750137500b75018750237501f75024750277503175025750227501e750257500f7500c7500975019750077501075006740047401073004720
 010500000352208502075320b5020f54211502155521450215552195521a55220552225522755225552255522555225552255522555225542255422554225532255121d5021a502225021b502215022150221502
 000a00002b050220501b05015050100500e050290502105017050110500e050260501d05014050120500f0501b05015050100500c050080500504005040050400304002030020300203002020020200201002010
-000300000c3500c3500b3500a34009340083300832008310000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+900300000c3100c3100b3100a31009310083100831008310000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 __music__
 01 52531455
 01 12531455

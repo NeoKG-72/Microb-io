@@ -42,6 +42,11 @@ end
 
 --generic update for every ui layer
 function _update()
+  --run ui layer ticks for things like animations
+  for layer in all(ui_layer_stack) do 
+    if (layer.tick) layer.tick(layer)
+  end
+
   local layer = ui_layer_stack[#ui_layer_stack] --top ui layer
 
   --layers with fixed-focus=true use directional input for other actions
@@ -113,7 +118,7 @@ end
 
 function title_init()
  local title_buttons={
-  {make_ui_btn("play",start_game,true,44,70,40,15,false,true,0,0,{11,3,1,7,5})}, -- start_game: reroute to begin game later
+  {make_ui_btn("play",function() load("microb_io-game") end,true,44,70,40,15,false,true,0,0,{11,3,1,7,5})}, -- start_game: reroute to begin game later
   {make_ui_btn("evolve",function() set_screen(evolution_init) end,true,44,90,40,15,false,true,0,0,{10,9,2,7,5})}
  }
  push_ui_layer{buttons=title_buttons,draw=title_draw}
@@ -164,7 +169,7 @@ function evolution_init()
 
  --swap_gene_state = false
 
- evo_btn_matrix[1][1] = make_ui_btn("","buy genes",true,6,6,7,7,true,false,46,1,{})
+ evo_btn_matrix[1][1] = make_ui_btn("",nil,true,6,6,7,7,true,false,46,1,{}) --implement later
 
  --gene slots
  local gx,gy
@@ -190,25 +195,25 @@ function evolution_init()
   -- local gene_index_src = "1,5,2,6|2,6,3,7|3,7,4,8|5,9,6,10|6,10,7,11|7,11,8,12|9,13,10,14|10,14,11,15|11,15,12,16"
   -- local gene_indexes = ssplit(gene_index_src,"|",",")
 
- for i=1,3 do
-  for c=1,3 do
-   mi+=1
+  for i=1,3 do
+    for c=1,3 do
+      mi+=1
 
-    --slot indexes
-    --left column (top,btm) then right column (top,btm)
-    local first_slot = (i-1)*4+c
-    local gene_indexes = {first_slot,first_slot+4,first_slot+1,first_slot+5}
+      --slot indexes
+      --left column (top,btm) then right column (top,btm)
+      local first_slot = (i-1)*4+c
+      local gene_indexes = {first_slot,first_slot+4,first_slot+1,first_slot+5}
 
-   crx=18+(31*(c-1))
-   cry=31+(17*(i-1))
-   evo_mut_matrix[i][c] = make_mutation_slot(crx+9,cry+2,mi)
-   chromossomes[mi] = make_chromossome(crx,cry,gene_indexes,evo_mut_matrix[i][c])
+      crx=18+(31*(c-1))
+      cry=31+(17*(i-1))
+      evo_mut_matrix[i][c] = make_mutation_slot(crx+9,cry+2,mi)
+      chromossomes[mi] = make_chromossome(crx,cry,gene_indexes,evo_mut_matrix[i][c])
+    end
   end
- end
   
- evo_btn_matrix[6][1] = make_ui_btn("mutation\ncatalogue","mut_catalogue",true,7,103,45,21,false,true,0,0,{8,2,5,7,5})
- evo_btn_matrix[6][2] = make_ui_btn("skip","skip_evolve",true,56,106,25,15,false,true,0,0,{10,9,2,7,5})
- evo_btn_matrix[6][3] = make_ui_btn("evolve!","confirm_evolve",true,85,106,36,15,false,true,0,0,{11,3,1,7,5})
+  evo_btn_matrix[6][1] = make_ui_btn("mutation\ncatalogue",nil,true,7,103,45,21,false,true,0,0,{8,2,5,7,5}) --implement later
+  evo_btn_matrix[6][2] = make_ui_btn("skip",nil,true,56,106,25,15,false,true,0,0,{10,9,2,7,5}) --implement later
+  evo_btn_matrix[6][3] = make_ui_btn("evolve!",nil,true,85,106,36,15,false,true,0,0,{11,3,1,7,5}) --implement later
 
   set_org_stats()
   plyr.c_stats = plyr.n_stats
@@ -224,8 +229,8 @@ function evolution_init()
   stat_key=split("max_health,atk,def,max_speed,reg")
   center_xcs={18,49,80,111,18}
 
-  -- _update=evolution_update
-  -- _draw=evolution_draw
+  --_update=evolution_update
+  --_draw=evolution_draw
   push_ui_layer{
     buttons=evo_btn_matrix,
     draw=evolution_draw,
@@ -755,7 +760,6 @@ function make_ui_btn(label,on_select,focusable,x,y,w,h,sprt,gel,sx,sy,c_table)
 end
 
 function draw_ui_btns(btn_list,mf_btn)
-  local focused_btn = ui_layer_stack[#ui_layer_stack].focused_btn
 
  for buttons_row in all(btn_list) do
   for c_btn in all(buttons_row) do
@@ -838,8 +842,8 @@ function open_confirm(question,on_confirm)
     buttons = {{
       make_ui_btn("confirm",function()
         --if "confirm" selected, execute the action and return to base screen
-        pop_all_ui_layers()
-        on_confirm()
+        pop_all_ui_layers() --close popup first
+        on_confirm() --run action
       end,true,36,118,0,0,false,false,0,0,0),
       --if "cancel" selected, returns to previous screen
       make_ui_btn("cancel",pop_ui_layer,true,68,118,0,0,false,false,0,0,0)
