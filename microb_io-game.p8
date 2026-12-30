@@ -6,71 +6,83 @@ __lua__
 --main game cart
 
 function _init()
- poke(0x5f2e,1) --needed to be able to use custom palettes
- poke(24372,1) --needed for fill patterns with transparency (?)
- cartdata("microb_io_dev") --cartdata id to store saved data
+  poke(0x5f2e,1) --needed to be able to use custom palettes
+  poke(24372,1) --needed for fill patterns with transparency (?)
+  cartdata("microb_io_dev") --cartdata id to store saved data
 
- frame_count = 0
+  frame_count = 0
 
- gene_data_src="a|3|0.05|4|0.03|5|2|8,8#b|4|0.05|1|0.03|7|2|8,8#c|2|0.05|3|0.03|10|2|8,8#d|1|0.05|2|0.03|15|2|8,8"
- gene_data=sssplit(gene_data_src,"#","|",",")
- mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|15|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#hardened|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
- mutation_data=sssplit(mutation_data_src,"#","|",",")
+  gene_data_src="a|3|0.05|4|0.03|5|2|8,8#b|4|0.05|1|0.03|7|2|8,8#c|2|0.05|3|0.03|10|2|8,8#d|1|0.05|2|0.03|15|2|8,8"
+  gene_data=sssplit(gene_data_src,"#","|",",")
+  -- 1: intangible
+  -- 2: cloak
+  -- 3: pressure
+  -- 4: dash attack
+  -- 5: spore burst
+  -- 6: dash escape
+  -- 7: propulsion
+  -- 8: spikes
+  -- 9: membrane lock
+  mutation_data_src="intangible|true| |0|0|20|10|89|46|86|40|1,5|30|31|4#cloak|true| |0|0|20|10|102|46|104|40|1,5|30|31|4#pressure|true| |0|0|20|10|115|72|110|40|10,9|30|31|4#dash attack|true| |0|0|5|0|115|46|122|40|8,2|30|31|2#spore burst|true| |0|0|10|0|102|59|98|40|8,2|30|31|3#dash escape|true| |0|0|15|0|115|59|116|40|13,1|30|31|1#propulsion|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#spikes|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#membrane lock|true| |-1|2|20|7|115|59|116|40|13,1|30|31|4#enhanced metabolism|false| |0|0|0|0|102|59|98|40|8,2#cytotoxic membrane|false| |0|0|0|0|115|59|116|40|12,1"
+  mutation_data=sssplit(mutation_data_src,"#","|",",")
 
   matter_sprites=ssplit("69,11,1,0|71,10,3,1|74,9,5,2|68,14,7,3","|",",")
   org_color_tables=ssplit("14,8,2,5/12,13,1,5/10,9,4,2/11,3,1,5","/",",")
   size_sprites=ssplit("8,8,0,10,2,4,2|10,0,8,3,11,4,3|12,0,18,4,22,4,4|14,0,30,4,34,6,4|16,0,44,5,49,6,5|18,0,60,6,66,10,6|20,18,46,24,52,10,6|22,16,0,23,7,10,7|24,14,22,21,29,12,7","|",",")
-  ai_dist={{0,0},{1,2},{2,5},{3,3}}
+  ai_dist={{0,0},{1,2},{2,5},{3,3}} --distribution of ai types, change later
+  ai_mut_dist=ssplit("0,6|1,1|2,1|3,1|4,2|5,1|6,2|7,1|8,1|9,1","|",",") --distribution of possible mutations for ai orgs, {mutation index, weight}, 0 = no mutation
+  ai_ability_range=split("35,70,35,55,22,45,70,30,30") --distance from player to try ability, indexed by mutation index
+  ai_ability_side=split("-1,0,-1,1,0,-1,0,1,0") --when to try ability, indexed by mutation index, 1: when chasing, -1: when fleeing, 0: either
 
- custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
- reset_pal()
+  custom_pal={[0]=0,1,2,3,4,-15,6,7,8,9,10,11,12,13,14,15}
+  reset_pal()
 
- game_level=1 --tracks difficulty of the game and availability of resources
+  game_level=1 --tracks difficulty of the game and availability of resources
 
- max_orgs=30 --max qty of organisms
- org_spawn_t=0.5 --timer to spawn new organisms
- max_matter=50 --max qty of org. matter
- mat_spawn_t=0.5 --timer to spawn new org. matter
- max_pickups=2 --max qty of pickups
- pickup_spawn_t=10 --timer to spawn new pickups
+  max_orgs=30 --max qty of organisms
+  org_spawn_t=0.5 --timer to spawn new organisms
+  max_matter=50 --max qty of org. matter
+  mat_spawn_t=0.5 --timer to spawn new org. matter
+  max_pickups=2 --max qty of pickups
+  pickup_spawn_t=10 --timer to spawn new pickups
 
   --dimensions of the game map
   up_crnr=33
   lo_crnr=350
 
- dmg_f_cdwn=5
- dmg_cdwn=45
- deaggro_cdwn=750 --neutral orgs calm down after 25 seconds without combat
- bnc_cdwn=15
- fade_i=0
+  dmg_f_cdwn=5
+  dmg_cdwn=45
+  deaggro_cdwn=750 --neutral orgs calm down after 25 seconds without combat
+  bnc_cdwn=15
+  fade_i=0
 
- org_fric=0.85
+  org_fric=0.85
 
- --player data at game start
- plyr={
-  score_lo=0,score_hi=0, --lower and higher parts of score
-  c_matter=0,
-  t_matter=0,
-  c_nucleos=0,
-  t_nucleos=0,
-  level=1,
-  genes={},
-  c_stats={},
-  n_stats={},
-  --stat_mods={}, --stat modifiers calculated from genes and mutations
-  mutations={},
-  pas_muts={}, --passive mutations
-  act_muts={}, --active mutations
-  emutation=1, --currently equipped mutation
- }
- n_act_muts=0
- n_pas_muts=0
- ability_functions={
-  dash_escape, --[1]
-  dash_attack, --[2]
-  burst, --[3]
-  toggle_state --[4]
- }
+  --player data at game start
+  plyr={
+    score_lo=0,score_hi=0, --lower and higher parts of score (maybe deprecate later!)
+    c_matter=0,
+    t_matter=0,
+    c_nucleos=0,
+    t_nucleos=0,
+    level=1,
+    genes={},
+    c_stats={},
+    n_stats={},
+    --stat_mods={}, --stat modifiers calculated from genes and mutations
+    mutations={},
+    pas_muts={}, --passive mutations
+    act_muts={}, --active mutations
+    emutation=1, --currently equipped mutation
+  }
+  n_act_muts=0
+  n_pas_muts=0
+  ability_functions={
+    dash_escape, --[1]
+    dash_attack, --[2]
+    burst, --[3]
+    toggle_state --[4]
+  }
 
  --camera position
  --cam_x=120
@@ -154,21 +166,21 @@ function game_init()
     })
   end
 
-	create_playerorg()
- n_act_muts=#plyr.act_muts --num of equipped active mutations
- n_pas_muts=#plyr.pas_muts --num of equipped passive mutations
+  create_playerorg()
+  n_act_muts=#plyr.act_muts --num of equipped active mutations
+  n_pas_muts=#plyr.pas_muts --num of equipped passive mutations
 
-	sfx(17) --placeholder level music
- level_tune = true
+  sfx(17) --placeholder level music
+  level_tune = true
 
- menuitem(1,"level tune: on", --option to toggle background level tune
-  function()
-   level_tune = not level_tune
-   if (level_tune) then sfx(17) else sfx(17,-2) end
-   menuitem(nil,"level tune: "..(level_tune and "on" or "off"))
-   return true
-  end
- )
+  menuitem(1,"level tune: on", --option to toggle background level tune
+    function()
+      level_tune = not level_tune
+      if (level_tune) then sfx(17) else sfx(17,-2) end
+      menuitem(nil,"level tune: "..(level_tune and "on" or "off"))
+      return true
+    end
+  )
 end
 
 function game_update()
@@ -338,7 +350,15 @@ function make_org(x,y,l,player)
 			sz_nms={} --contains coords of sprites from size level
     },
     trail_ff=false,
-    ai={} --stores data needed for org ai and behavior
+    ai={}, --stores data needed for org ai and behavior
+    states={
+      intangible,
+      cloak,
+      pressure,
+      propulsion,
+      spikes,
+      membrane_lock
+    }
 	}
 	
 	return norg
@@ -346,9 +366,8 @@ end
 
 --ai org setup
 function create_aiorg()
- local norg
-
-  --only spawns new org when outside camera view
+  local norg
+  
   repeat
     local spawnx=rndb_f(up_crnr+1,lo_crnr-7)
     local spawny=rndb_f(up_crnr+1,lo_crnr-7)
@@ -369,7 +388,10 @@ function create_aiorg()
     set_org_anim_sprites(norg)
     norg.r=get_org_radius(norg)
     norg.cx,norg.cy=get_org_center(norg)
-  until not is_inscreen(norg)
+  until not is_inscreen(norg) --only spawns new org when outside camera view
+
+  local mut_index = get_weighted_val(ai_mut_dist)
+  if (mut_index>0) norg.ai.mutation = build_mutation(mut_index)
 
   norg.matter=norg.level*rndb_f(3,5)
 	set_org_stats(norg)
@@ -381,27 +403,18 @@ end
 --player org setup
 function create_playerorg()
 	porg = make_org(188,188,1,true)
- set_ai_params(porg,0,false,false,1,1)
- set_org_stats(porg)
- set_org_anim_sprites(porg)
- porg.health=porg.stats.max_health
- porg.states={
-  intangible=false,
-  cloak=false,
-  pressure=false,
-  propulsion=false,
-  --propulsion_val=0,
-  spikes=false,
-  hardened=false
- }
+  set_ai_params(porg,0,false,false,1,1)
+  set_org_stats(porg)
+  set_org_anim_sprites(porg)
+  porg.health=porg.stats.max_health
 
- for i=1,9 do
-  add(plyr.act_muts,build_mutation(i))
- end
+  for i=1,9 do
+    add(plyr.act_muts,build_mutation(i))
+  end
 
- for i=10,11 do
-  add(plyr.pas_muts,build_mutation(i))
- end
+  for i=10,11 do
+    add(plyr.pas_muts,build_mutation(i))
+  end
 
 	add(level_orgs,porg)
 end
@@ -413,77 +426,63 @@ function update_orgs()
   apply_org_moves() --solves org collisions and apply final movement
 
   local org_number = 0
- for uorg in all(level_orgs) do
-  org_number+=1
+  for uorg in all(level_orgs) do
+    org_number+=1
 
-  if (not uorg.dead) then
-   uorg.bnc_cdwn = min(bnc_cdwn,uorg.bnc_cdwn+1)
-   uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
-   if uorg.ai.aggro_cdwn then --neutral->agressive cooldown
-    uorg.ai.aggro_cdwn-=1
-    if uorg.ai.aggro_cdwn<=0 then --after cooldown, neutral org retaliates
-     uorg.ai.chaser=true
-     uorg.ai.aggro_cdwn=nil
-     uorg.ai.deaggro_cdwn=deaggro_cdwn
-    end
-   elseif uorg.ai.ai_type==2 and uorg.ai.chaser and uorg.ai.deaggro_cdwn then
-    uorg.ai.deaggro_cdwn-=1
-    if uorg.ai.deaggro_cdwn<=0 then
-     uorg.ai.chaser=false
-     uorg.ai.deaggro_cdwn=nil
-    end
-   end
-   uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
-   upd_anim(uorg.anim)
-   uorg.cx,uorg.cy = get_org_center(uorg)
-   uorg.r = get_org_radius(uorg)
-
-    --collision with matter
-    --ai orgs only look for matter every 3 frames, player org checks every frame
-    if (uorg.player or (frame_count+org_number)%3==0) then
-     for matter in all(level_matter) do
-      if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
-     end
-    end
-
-   if (uorg.player) then
-    set_org_stats(uorg) --rebuilt every frame to reset temporary multipliers
-
-    porg.flash_f_cdwn = min(dmg_f_cdwn,porg.flash_f_cdwn+1)
-   
-    --collision with level pickups
-    for cpickup in all(level_pickups) do
-     if (check_coli_pickup(cpickup)) get_pickup(cpickup)
-    end
-
-    if (n_act_muts>0) e_act_mut=plyr.act_muts[n_act_muts] --currently equipped active mutation
-    
-    for amutation in all(plyr.act_muts) do
-     if (time()%1==0 and amutation.c_cooldown<amutation.cooldown) then
-      amutation.c_cooldown+=1
-      if (amutation.duration!=nil and amutation.c_cooldown==amutation.duration) then
-       toggle_state(porg,amutation,false,amutation.sfx1,amutation.sfx2)
+    if (not uorg.dead) then
+      uorg.bnc_cdwn = min(bnc_cdwn,uorg.bnc_cdwn+1)
+      uorg.dmg_cdwn = min(dmg_cdwn,uorg.dmg_cdwn+1)
+      if uorg.ai.aggro_cdwn then --neutral->agressive cooldown
+        uorg.ai.aggro_cdwn-=1
+        if uorg.ai.aggro_cdwn<=0 then --after cooldown, neutral org retaliates
+          uorg.ai.chaser=true
+          uorg.ai.aggro_cdwn=nil
+          uorg.ai.deaggro_cdwn=deaggro_cdwn
+        end
+      elseif uorg.ai.ai_type==2 and uorg.ai.chaser and uorg.ai.deaggro_cdwn then
+        uorg.ai.deaggro_cdwn-=1
+        if uorg.ai.deaggro_cdwn<=0 then
+          uorg.ai.chaser=false
+          uorg.ai.deaggro_cdwn=nil
+        end
       end
-     end
+      uorg.dmg_f_cdwn = min(dmg_f_cdwn,uorg.dmg_f_cdwn+1)
+      if (uorg.ai.mutation) tick_mutation(uorg,uorg.ai.mutation) --tick ai mutation cooldowns
+      upd_anim(uorg.anim)
+      uorg.cx,uorg.cy = get_org_center(uorg)
+      uorg.r = get_org_radius(uorg)
 
-     local state_stats={
-      propulsion="max_speed",
-      spikes="atk",
-      hardened="def"
-     }
+      --collision with matter
+      --ai orgs only look for matter every 6 frames, player org checks every frame
+      if (uorg.player or (frame_count+org_number)%6==0) then
+        for matter in all(level_matter) do
+          if (check_coli_mat(uorg,matter)) eat_matter(uorg,matter)
+        end
+      end
 
-     -- if (amutation.stat_bonus!=0) then
-     --  porg.stats[state_stats[amutation.name]]*=amutation.stat_bonus_v
-     -- end
+      if (uorg.states.pressure) hit_sphere(uorg,uorg.cx,uorg.cy,30,0,true,false,400,false)
+
+      if (uorg.player) then
+        set_org_stats(uorg) --rebuilt every frame to reset temporary multipliers
+
+
+        porg.flash_f_cdwn = min(dmg_f_cdwn,porg.flash_f_cdwn+1)
+       
+        --collision with level mut_index
+        for cpickup in all(level_pickups) do
+          if (check_coli_pickup(cpickup)) get_pickup(cpickup)
+        end
+
+        if (n_act_muts>0) e_act_mut=plyr.act_muts[n_act_muts] --currently equipped active mutation
+        
+        for amutation in all(plyr.act_muts) do
+          tick_mutation(porg,amutation)
+        end
+
+        apply_state_stats(uorg)
+      end
     end
-
-    if (porg.states.propulsion) porg.stats.max_speed*=porg.states.propulsion_val
-    if (porg.states.spikes) porg.stats.atk*=porg.states.spikes_val
-    if (porg.states.hardened) porg.stats.def*=porg.states.hardened_val
-    if (porg.states.pressure) hit_sphere(porg,porg.cx,porg.cy,30,0,true,false,400,false)
-   end
   end
- end
 end
 
 --sets the desired new positions for all orgs
@@ -508,15 +507,25 @@ function plan_org_moves()
     (morg.ai.runner and porg.level>morg.level)
 
    if active and sees_porg(morg) and rchance(0.75) then
-    local dire=(flee(morg)) and -1 or 1
-    local at=atan2(porg.y-morg.y,porg.x-morg.x)
+    -- local dire=(flee(morg)) and -1 or 1
+    -- local at=atan2(porg.y-morg.y,porg.x-morg.x)
 
-    at+=rnd(0.15)-0.075 --random variation to movement
+    -- at+=rnd(0.15)-0.075 --random variation to movement
 
-    morg.dx+=sin(at)*stats.acc*dire
-    morg.dy+=cos(at)*stats.acc*dire
+    -- morg.dx+=sin(at)*stats.acc*dire
+    -- morg.dy+=cos(at)*stats.acc*dire
 
-    if (morg.ai.dasher and rchance(0.05)) dash_attack(morg)
+    -- if (morg.ai.dasher and rchance(0.05)) dash_attack(morg)
+
+    local fleeing = flee(morg)
+    local heading = atan2(porg.y-morg.y,porg.x-morg.x)+(fleeing and 0.5 or 0) --direction of movement rotates instead of immediatly switching
+
+    heading+=rnd(0.15)-0.075 --random variation to movement
+
+    morg.dx+=sin(heading)*stats.acc
+    morg.dy+=cos(heading)*stats.acc
+
+    ai_try_ability(morg,fleeing,heading) --atempts dashes
 
    else
     morg.dx+=rndb(-stats.acc,stats.acc)
@@ -581,7 +590,7 @@ function apply_org_moves()
   org_a.y+=org_a.dy
   fix_move_bounds(org_a)
   org_a.trail_ff = not org_a.trail_ff
-  if (is_inscreen(org_a) and org_a.trail_ff) spawn_trail(org_a) --spawns movement trail particles
+  if (is_inscreen(org_a) and org_a.trail_ff and not is_hidden(org_a)) spawn_trail(org_a) --spawns movement trail particles
  end
 
  upd_bg_objects() --updates background objects positions
@@ -635,7 +644,7 @@ end
 --check collision between first org and second org, in the direction first org wants do go (chage later!)
 function check_coli_orgs(org,oorg)
  if (oorg==org) return false
- if ((org==porg or oorg==porg) and porg.states.intangible) return false
+ if (org.states.intangible or oorg.states.intangible) return false
  return ((cir_cir_colis(org.nx+org.r,org.ny+org.r,org.r,oorg.nx+oorg.r,oorg.ny+oorg.r,oorg.r,30)) and oorg!=org)
 end
 
@@ -670,7 +679,7 @@ end
 
 --check collision between org and matter
 function check_coli_mat(org,matter)
- if (org==porg and porg.states.intangible) return false
+ if (org.states.intangible) return false
  if (not cir_cir_colis(org.x+org.r,org.y+org.r,flr((org.gfx.sz_nms[1]+1)/2),matter.x,matter.y,matter.size,20)) return false
  
  --edible matter sizes: org 1 -> 2, org 2-3 -> 3, org 4+ -> 4
@@ -847,7 +856,7 @@ function hit_org(org,oorg,bypass,dmg)
    bump(org)
   end
   --provocation
-  if (not oorg.player and (oorg.ai.ai_type==2 or oorg.ai.ai_type==3) and sees_porg(org)) then
+  if (org.player and not oorg.player and (oorg.ai.ai_type==2 or oorg.ai.ai_type==3) and sees_porg(org)) then
    if (oorg.ai.ai_type==2) oorg.ai.deaggro_cdwn=deaggro_cdwn
    if oorg.ai.ai_type==2 and not oorg.ai.chaser then
     --delay first retaliation; further hits do not restart the timer
@@ -899,7 +908,7 @@ end
 --drawing orgs
 function draw_orgs()
 	for org in all(level_orgs) do
-		if ((not org.dead) and is_inscreen(org)) then
+		if ((not org.dead) and is_inscreen(org) and not is_hidden(org)) then
       --recolor sprites
       set_org_pal(org)
 
@@ -927,26 +936,24 @@ function draw_orgs()
       --center core sprite
       sspr(org.gfx.sz_nms[4],org.gfx.sz_nms[5],org.gfx.sz_nms[6],org.gfx.sz_nms[6],org.x+org.gfx.sz_nms[7],org.y+org.gfx.sz_nms[7])
 
-      --player org ability states
-      if (org.player) then
-        if (porg.states.cloak) then --cloak effect
-          ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
-          fillp(▒)
-          oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
-        elseif (porg.states.intangible) then --intangible effect
-          fillp(▒)
-          ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
-        end
-        if (porg.states.pressure) then --pressure effect
-          fillp(0xc804+0b.1)
-          --does not scale with size! fix later!
-          for i=1,3 do
-            local o=25+(5*(i-1))
-            oval(org.cx-o,org.cy-o,org.cx+o,org.cy+o,org.gfx.c_table[1])
-          end
-        end
-        fillp()
+      --org ability states
+      if (org.states.cloak) then --cloak effect
+        ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,1)
+        fillp(▒)
+        oval(org.x,org.y,org.x+orgw-1,org.y+orgh-1,org.gfx.c_table[1])
+      elseif (org.states.intangible) then --intangible effect
+        fillp(▒)
+        ovalfill(org.x,org.y,org.x+orgw-1,org.y+orgh-1,5)
       end
+      if (org.states.pressure) then --pressure effect
+        fillp(0xc804+0b.1)
+        --does not scale with size! fix later!
+        for i=1,3 do
+          local o=25+(5*(i-1))
+          oval(org.cx-o,org.cy-o,org.cx+o,org.cy+o,org.gfx.c_table[1])
+        end
+      end
+      fillp()
 
       if (not org.player) then
         --health bar on ai orgs
@@ -1046,39 +1053,70 @@ function cycle_ability()
  end
 end
 
+--uses a mutation on a org, if cooldown not pending. works on player and ai
+--returns true if used, false if recharging
+function activate_mutation(org,mutation)
+  if (mutation.c_cooldown<mutation.cooldown) return false --cooldown not finished
+  ability_functions[mutation.func](org,mutation,true,mutation.sfx1,mutation.sfx2) --calls mutation's function
+  mutation.c_cooldown = 0 --resets cooldown counter
+  return true
+end
+
+--updates an org's mutation's individual cooldown, toggle off when duration is over
+function tick_mutation(org,mutation)
+  if (frame_count%30!=0 or mutation.c_cooldown>=mutation.cooldown) return --only ticks every second and not if cooldown is finished
+  mutation.c_cooldown+=1
+  if (mutation.duration!=nil and mutation.c_cooldown==mutation.duration) then
+    toggle_state(org,mutation,false,mutation.sfx1,mutation.sfx2)
+  end
+end
+
+--decides when ai org uses mutation, called only when moving with intent (chasing or fleeing)
+function ai_try_ability(org,fleeing,heading)
+  local mutation = org.ai.mutation
+  if (not mutation or mutation.c_cooldown<mutation.cooldown) return --no active mutation or recharging or state is activated
+  
+  local index = mutation.index
+  local side = ai_ability_side[index] --take current movement intent as context
+  if ((side==1 and fleeing) or (side==-1 and not fleeing)) return
+
+  if (not cir_cir_colis(org.cx,org.cy,ai_ability_range[index],porg.cx,porg.cy,porg.r,100)) return --porg must be in range
+  if (not rchance(0.1)) return --only every 1/3 of a second
+
+  --full speed when dashing, to perfectly match direction to target
+  if (mutation.func<3) then
+    org.dx = sin(heading)*org.stats.max_speed
+    org.dy = cos(heading)*org.stats.max_speed
+  end
+  activate_mutation(org,mutation) --tries mutation
+end
+
 --activates the selected ability
 function use_ability() 
- if (n_act_muts>0) then
-  if (e_act_mut.c_cooldown>=e_act_mut.cooldown) then
-   ability_functions[e_act_mut.func](porg,e_act_mut,true,e_act_mut.sfx1,e_act_mut.sfx2)
-   e_act_mut.c_cooldown=0
-  else
-   sfx(28) --invalid action
-  end
- end
+ if (n_act_muts>0 and not activate_mutation(porg,e_act_mut)) sfx(28) --invalid action, still recharging
 end
 
 function dash_attack(org)
- local dash_endx,dash_endy,ndx,ndy = get_dash_end(org,60)
- dash_trail(org,ndx,ndy,60)
- org.x=dash_endx
- org.y=dash_endy
+  local dash_endx,dash_endy,ndx,ndy = get_dash_end(org,60)
+  dash_trail(org,ndx,ndy,60)
+  org.x=dash_endx
+  org.y=dash_endy
 
- --scale these with genes and mutations later
- local cr=15
- local cdmg=8
- --create a circle to collide with other orgs
- local cx,cy = get_org_center(org)
+  --scale these with genes and mutations later
+  local cr=15
+  local cdmg=8
+  --create a circle to collide with other orgs
+  local cx,cy = get_org_center(org)
 
- for i=1,4 do
-  local hx=cx+(((org.cx-cx)/4)*i)+(4-i)
-  local hy=cy+(((org.cy-cy)/4)*i)+(4-i)
-  local hr=2+(3*(i-1))
-  hit_sphere(org,hx,hy,hr,cdmg,true,true,150,true)
- end
+  for i=1,4 do
+    local hx=cx+(((org.cx-cx)/4)*i)+(4-i)
+    local hy=cy+(((org.cy-cy)/4)*i)+(4-i)
+    local hr=2+(3*(i-1))
+    hit_sphere(org,hx,hy,hr,cdmg,true,true,150,true)
+  end
 
- --hit_sphere(org,cx,cy,cr,cdmg,true,true,150,true)
- sfx(14) --dash attack
+  --hit_sphere(org,cx,cy,cr,cdmg,true,true,150,true)
+  sfx_inscreen(org,14) --dash attack sfx
 end
 
 function dash_escape(org)
@@ -1086,30 +1124,46 @@ function dash_escape(org)
  dash_trail(org,ndx,ndy,80)
  org.x=dash_endx
  org.y=dash_endy
- sfx(14) --dash escape
+ sfx_inscreen(org,14) --dash escape sfx
 end
 
 function burst(org)
- --bigger explosion here!
- explosion(level_fx_top,org.cx,org.cy,org.r+1,false,1,org.gfx.c_table,8,15)
- explosion(level_fx_top,org.cx,org.cy,org.r-1,false,0,org.gfx.c_table,8,20)
- explosion(level_fx_top,org.cx,org.cy,1,false,0,{7,7,7,7},12,25)
+  --bigger explosion here!
+  explosion(level_fx_top,org.cx,org.cy,org.r+1,false,1,org.gfx.c_table,8,15)
+  explosion(level_fx_top,org.cx,org.cy,org.r-1,false,0,org.gfx.c_table,8,20)
+  explosion(level_fx_top,org.cx,org.cy,1,false,0,{7,7,7,7},12,25)
 
- --scale these with genes and mutations later
- local cr=20
- local cdmg=7
- --create a circle to collide with other orgs
- hit_sphere(org,org.cx,org.cy,cr,cdmg,true,true,300,true)
+  --scale these with genes and mutations later
+  local cr=20
+  local cdmg=7
+  --create a circle to collide with other orgs
+  hit_sphere(org,org.cx,org.cy,cr,cdmg,true,true,300,true)
 
- sfx(13) --explosion (replace maybe)
+  sfx_inscreen(org,13) --explosion sfx (replace maybe)
 end
 
+--turns an ability state on or off
 function toggle_state(org,mutation,activate,sfxon,sfxoff)
- local state = replace_char(mutation.name," ","_")
- porg.states[state] = activate
- if (mutation.stat_bonus_v!=0) porg.states[state.."_val"]=mutation.stat_bonus_v
- if (activate) then sfx(sfxon) else sfx(sfxoff) end
- ability_activation()
+  local state = replace_char(mutation.name," ","_")
+  org.states[state] = activate
+
+  if (mutation.stat_bonus_v!=0) org.states[state.."_val"]=mutation.stat_bonus_v
+  if (is_inscreen(org)) sfx(activate and sfxon or sfxoff)
+
+  ability_activate_fx(org)
+
+  set_org_stats(org)
+  apply_state_stats(org)
+end
+
+--apply state stats modifiers on top of org's base stats
+function apply_state_stats(org)
+  local states,stats = org.states,org.stats
+
+  --replace these 'vals' later, values will need to come from somewhere else, and be affected by genes
+  if (states.propulsion) stats.max_speed*=states.propulsion_val
+  if (states.spikes) stats.atk*=states.spikes_val
+  -- if (states,membrane_lock) stats.def*=states.membra
 end
 
 function get_dash_end(org,max_distance)
@@ -1122,6 +1176,8 @@ end
 --creates a sphere that collides with other orgs and damages/pushes them
 function hit_sphere(org,ocx,ocy,r,dmg,pushes,hurts,force,fx)
  for oorg in all(level_orgs) do
+  --ai abilities only affect player, player's affect all ai orgs
+  -- if (oorg!=org and (org.player or oorg.player) and cir_cir_colis(ocx,ocy,r,oorg.cx,oorg.cy,oorg.r,100)) then
   if (oorg!=org and cir_cir_colis(ocx,ocy,r,oorg.cx,oorg.cy,oorg.r,100)) then
    if (hurts) hit_org(org,oorg,true,dmg)
    if (pushes) push(oorg,ocx,ocy,force)
@@ -1603,8 +1659,8 @@ function explosion(fx_table,x,y,r,oval,fill,c_table,num,die)
  end
 end
 
-function ability_activation()
- explosion(level_fx_top,porg.cx,porg.cy,porg.r-1,false,1,porg.gfx.c_table,6,15)
+function ability_activate_fx(org)
+ explosion(level_fx_top,org.cx,org.cy,org.r-1,false,1,org.gfx.c_table,6,15)
 end
 
 --draws outline of sprite
@@ -1777,8 +1833,18 @@ function is_fxinscreen(fx)
  return rect_circ_colis(cam_x,cam_y,127,127,fx.x,fx.y,fx.r,64)
 end
 
+-- true for ai orgs that are cloaked, they are invisible to the player
+-- the player's cloak is drawn as a ghost
+function is_hidden(org)
+  return org.states.cloak and not org.player
+end
+
 -->8
 --auxiliar functions
+
+function sfx_inscreen(org,sfx_num)
+  if (is_inscreen(org)) sfx(sfx_num)
+end
 
 function rndb_f(low,high)
 	return flr(rnd(high-low+1)+low)
